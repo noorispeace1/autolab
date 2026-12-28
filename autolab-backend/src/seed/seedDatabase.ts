@@ -64,11 +64,50 @@ export async function seedDatabaseIfEmpty(): Promise<void> {
       productIdMap.set(p._id, created.id);
     }
 
+    const customerByPhone = new Map<string, string>();
+    for (const c of INITIAL_CUSTOMERS) {
+      const created = await prisma.customer.create({
+        data: {
+          name: c.name,
+          email: c.email,
+          phone: c.phone,
+          address: c.address,
+          type: c.type,
+          totalOrders: c.totalOrders,
+          totalSpent: c.totalSpent,
+          dueAmount: c.dueAmount,
+        },
+      });
+      if (c.phone) customerByPhone.set(c.phone, created.id);
+    }
+
+    const dealerByPhone = new Map<string, string>();
+    for (const d of INITIAL_DEALERS) {
+      const created = await prisma.dealer.create({
+        data: {
+          name: d.name,
+          shopName: d.shopName,
+          phone: d.phone,
+          address: d.address,
+          district: d.district,
+          creditLimit: d.creditLimit,
+          dueBalance: d.dueBalance,
+          totalPurchases: d.totalPurchases,
+          totalOrders: d.totalOrders,
+          discountPercent: d.discountPercent,
+          isActive: d.isActive,
+        },
+      });
+      if (d.phone) dealerByPhone.set(d.phone, created.id);
+    }
+
     for (const o of INITIAL_ORDERS) {
       await prisma.order.create({
         data: {
           orderNumber: o.orderNumber,
           branchId: branchIdMap.get(o.branchId) || defaultBranchId,
+          customerId: customerByPhone.get(o.customerPhone) || null,
+          dealerId: dealerByPhone.get(o.customerPhone) || null,
           customerName: o.customerName,
           customerPhone: o.customerPhone,
           channel: o.channel,
@@ -120,24 +159,18 @@ export async function seedDatabaseIfEmpty(): Promise<void> {
         data: {
           quoteNo: q.quoteNo,
           branchId: branchIdMap.get(q.branchId) || defaultBranchId,
+          customerId: customerByPhone.get(q.customerPhone) || null,
+          dealerId: dealerByPhone.get(q.customerPhone) || null,
           customerName: q.customerName,
           customerPhone: q.customerPhone,
           itemsSummary: q.itemsSummary,
           totalAmount: q.totalAmount,
-          validUntil: q.validUntil,
+          validUntil: new Date(q.validUntil),
           status: q.status,
           createdAt: new Date(q.createdAt),
         },
       });
     }
-
-    await prisma.dealer.createMany({
-      data: INITIAL_DEALERS.map(({ _id: _, ...rest }) => rest),
-    });
-
-    await prisma.customer.createMany({
-      data: INITIAL_CUSTOMERS.map(({ _id: _, ...rest }) => rest),
-    });
 
     await prisma.employee.createMany({
       data: INITIAL_EMPLOYEES.map(({ _id: _, role, branchId, ...rest }) => ({

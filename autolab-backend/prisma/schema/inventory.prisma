@@ -1,0 +1,78 @@
+// ============================================================================
+// Inventory Domain — Products & Immutable Stock Movement Ledger
+// Every stock change (sale, purchase, return, adjustment) should append a
+// StockMovement row inside the same DB transaction that updates Product.stock.
+// ============================================================================
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum StockMovementType {
+  PURCHASE
+  SALE
+  RETURN
+  CANCEL_RESTOCK
+  ADJUSTMENT
+  DAMAGE
+  TRANSFER_IN
+  TRANSFER_OUT
+}
+
+model Product {
+  id                String        @id @default(cuid())
+  title             String
+  sku               String        @unique
+  brand             String        @default("AUTOLAB")
+  category          String        @default("Spare Parts")
+  buyingPrice       Decimal       @db.Decimal(12, 2)
+  sellingPrice      Decimal       @db.Decimal(12, 2)
+  stock             Int           @default(0)
+  lowStockThreshold Int           @default(5)
+  branchId          String
+  unit              String        @default("Pcs")
+  image             String        @default("")
+  status            ProductStatus @default(ACTIVE)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  // Restrict prevents accidental branch deletion from wiping catalog stock.
+  branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  orderItems     OrderItem[]
+  quotationItems QuotationItem[]
+  purchases      Purchase[]
+  stockMovements StockMovement[]
+
+  @@index([branchId, status])
+  @@index([category])
+  @@index([brand])
+  @@index([stock])
+  @@map("products")
+}
+
+/// Append-only audit log for every inventory quantity change.
+model StockMovement {
+  id            String            @id @default(cuid())
+  productId     String
+  branchId      String
+  type          StockMovementType
+  /// Signed delta: positive for inflow (purchase/return), negative for outflow (sale/damage).
+  quantity      Int
+  previousStock Int
+  newStock      Int
+  /// Optional polymorphic pointer (e.g. referenceType = "ORDER" | "PURCHASE" | "MANUAL").
+  referenceType String?
+  referenceId   String?
+  note          String            @default("")
+  createdAt     DateTime          @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  branch  Branch  @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([productId, createdAt])
+  @@index([branchId, createdAt])
+  @@index([type])
+  @@index([referenceType, referenceId])
+  @@map("stock_movements")
+}

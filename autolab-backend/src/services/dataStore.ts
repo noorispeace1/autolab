@@ -1,6 +1,22 @@
-import { EmployeeRole, type OrderStatus } from "@prisma/client";
+import {
+  EmployeeRole,
+  StockMovementType,
+  type OrderStatus,
+  type PaymentMethod,
+  type Prisma,
+} from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { isDatabaseConnected, prisma } from "../config/database";
+
+function toNum(value: Prisma.Decimal | number | null | undefined): number {
+  if (value === null || value === undefined) return 0;
+  return typeof value === "number" ? value : Number(value);
+}
+
+function toDateOnly(value: Date | string): string {
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return value.slice(0, 10);
+}
 import {
   INITIAL_BRANCHES,
   INITIAL_CUSTOMERS,
@@ -127,8 +143,8 @@ export async function listProducts(
       sku: r.sku,
       brand: r.brand,
       category: r.category,
-      buyingPrice: r.buyingPrice,
-      sellingPrice: r.sellingPrice,
+      buyingPrice: toNum(r.buyingPrice),
+      sellingPrice: toNum(r.sellingPrice),
       stock: r.stock,
       lowStockThreshold: r.lowStockThreshold,
       branchId: r.branchId,
@@ -168,7 +184,12 @@ export async function createProduct(input: Omit<SeedProduct, "_id">) {
         status: input.status,
       },
     });
-    return { ...created, _id: created.id };
+    return {
+      ...created,
+      _id: created.id,
+      buyingPrice: toNum(created.buyingPrice),
+      sellingPrice: toNum(created.sellingPrice),
+    };
   }
   const item: SeedProduct = { _id: `prd-${randomUUID().slice(0, 8)}`, ...input };
   mem.products.unshift(item);
@@ -178,11 +199,40 @@ export async function createProduct(input: Omit<SeedProduct, "_id">) {
 export async function updateProductStock(productId: string, stock: number) {
   const safeStock = Math.max(0, Math.floor(stock));
   if (isDatabaseConnected()) {
-    const updated = await prisma.product.update({
-      where: { id: productId },
-      data: { stock: safeStock },
+    const updated = await prisma.$transaction(async (tx) => {
+      const existing = await tx.product.findUnique({ where: { id: productId } });
+      if (!existing) return null;
+
+      const product = await tx.product.update({
+        where: { id: productId },
+        data: { stock: safeStock },
+      });
+
+      const delta = safeStock - existing.stock;
+      if (delta !== 0) {
+        await tx.stockMovement.create({
+          data: {
+            productId: product.id,
+            branchId: product.branchId,
+            type: StockMovementType.ADJUSTMENT,
+            quantity: delta,
+            previousStock: existing.stock,
+            newStock: safeStock,
+            referenceType: "MANUAL",
+            note: "Manual stock level adjustment",
+          },
+        });
+      }
+
+      return product;
     });
-    return { ...updated, _id: updated.id };
+    if (!updated) return null;
+    return {
+      ...updated,
+      _id: updated.id,
+      buyingPrice: toNum(updated.buyingPrice),
+      sellingPrice: toNum(updated.sellingPrice),
+    };
   }
   const idx = mem.products.findIndex((p) => p._id === productId);
   if (idx === -1) return null;
@@ -226,16 +276,16 @@ export async function listOrders(
         productId: item.productId || "",
         title: item.title,
         qty: item.qty,
-        unitPrice: item.unitPrice,
-        buyingPrice: item.buyingPrice,
-        total: item.total,
+        unitPrice: toNum(item.unitPrice),
+        buyingPrice: toNum(item.buyingPrice),
+        total: toNum(item.total),
       })),
-      subtotal: r.subtotal,
-      discount: r.discount,
-      totalAmount: r.totalAmount,
-      paidAmount: r.paidAmount,
-      dueAmount: r.dueAmount,
-      profit: r.profit,
+      subtotal: toNum(r.subtotal),
+      discount: toNum(r.discount),
+      totalAmount: toNum(r.totalAmount),
+      paidAmount: toNum(r.paidAmount),
+      dueAmount: toNum(r.dueAmount),
+      profit: toNum(r.profit),
       status: r.status,
       createdAt: r.createdAt.toISOString(),
     }));
@@ -289,38 +339,58 @@ export async function createOrder(input: {
       branches.find((b) => b._id === input.branchId)?._id || branches[0]?._id;
 
     const created = await prisma.$transaction(async (tx) => {
-      if (product) {
-        await tx.product.update({
-          where: { id: product._id },
-          data: { stock: Math.max(0, product.stock - qty) },
-        });
-      }
+      const target = input.productId
+        ? await tx.product.findUnique({ where: { id: input.productId } })
+        : await tx.product.findFirst({ orderBy: { createdAt: "desc" } });
 
-      return tx.order.create({
+      const itemUnitPrice = target ? toNum(target.sellingPrice) : 0;
+      const itemBuyingPrice = target ? toNum(target.buyingPrice) : 0;
+      const itemSubtotal = Math.round(itemUnitPrice * qty * 100) / 100;
+      const itemDiscount = Math.max(0, Math.min(itemSubtotal, input.discount || 0));
+      const itemTotalAmount = Math.round((itemSubtotal - itemDiscount) * 100) / 100;
+      const itemPaidAmount =
+        input.paymentMethod === "DUE"
+          ? Math.max(0, Math.min(itemTotalAmount, input.paidAmount ?? 0))
+          : Math.max(0, Math.min(itemTotalAmount, input.paidAmount ?? itemTotalAmount));
+      const itemDueAmount = Math.round((itemTotalAmount - itemPaidAmount) * 100) / 100;
+      const itemProfit = Math.round((itemTotalAmount - itemBuyingPrice * qty) * 100) / 100;
+
+      const phone = input.customerPhone || "";
+      const matchedCustomer = phone
+        ? await tx.customer.findFirst({ where: { phone } })
+        : null;
+      const matchedDealer =
+        phone && (input.channel === "dealer" || input.channel === "wholesale")
+          ? await tx.dealer.findFirst({ where: { phone } })
+          : null;
+
+      const order = await tx.order.create({
         data: {
           orderNumber,
           branchId: resolvedBranchId,
+          customerId: matchedCustomer?.id || null,
+          dealerId: matchedDealer?.id || null,
           customerName: input.customerName,
-          customerPhone: input.customerPhone || "",
+          customerPhone: phone,
           channel: input.channel,
           paymentMethod: input.paymentMethod,
-          subtotal,
-          discount,
-          totalAmount,
-          paidAmount,
-          dueAmount,
-          profit,
+          subtotal: itemSubtotal,
+          discount: itemDiscount,
+          totalAmount: itemTotalAmount,
+          paidAmount: itemPaidAmount,
+          dueAmount: itemDueAmount,
+          profit: itemProfit,
           status: "COMPLETED",
-          items: product
+          items: target
             ? {
                 create: [
                   {
-                    productId: product._id,
-                    title: product.title,
+                    productId: target.id,
+                    title: target.title,
                     qty,
-                    unitPrice,
-                    buyingPrice,
-                    total: subtotal,
+                    unitPrice: itemUnitPrice,
+                    buyingPrice: itemBuyingPrice,
+                    total: itemSubtotal,
                   },
                 ],
               }
@@ -328,11 +398,48 @@ export async function createOrder(input: {
         },
         include: { items: true },
       });
+
+      if (target) {
+        const newStock = Math.max(0, target.stock - qty);
+        await tx.product.update({
+          where: { id: target.id },
+          data: { stock: newStock },
+        });
+        await tx.stockMovement.create({
+          data: {
+            productId: target.id,
+            branchId: resolvedBranchId,
+            type: StockMovementType.SALE,
+            quantity: newStock - target.stock,
+            previousStock: target.stock,
+            newStock,
+            referenceType: "ORDER",
+            referenceId: order.id,
+            note: `Order ${order.orderNumber}`,
+          },
+        });
+      }
+
+      return order;
     });
 
     return {
       ...created,
       _id: created.id,
+      subtotal: toNum(created.subtotal),
+      discount: toNum(created.discount),
+      totalAmount: toNum(created.totalAmount),
+      paidAmount: toNum(created.paidAmount),
+      dueAmount: toNum(created.dueAmount),
+      profit: toNum(created.profit),
+      items: created.items.map((item) => ({
+        productId: item.productId || "",
+        title: item.title,
+        qty: item.qty,
+        unitPrice: toNum(item.unitPrice),
+        buyingPrice: toNum(item.buyingPrice),
+        total: toNum(item.total),
+      })),
       createdAt: created.createdAt.toISOString(),
     };
   }
@@ -379,11 +486,67 @@ export async function updateOrderStatus(
   status: SeedOrder["status"]
 ) {
   if (isDatabaseConnected()) {
-    const updated = await prisma.order.update({
-      where: { id: orderId },
-      data: { status },
+    const updated = await prisma.$transaction(async (tx) => {
+      const existing = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { items: true },
+      });
+      if (!existing) return null;
+
+      const order = await tx.order.update({
+        where: { id: orderId },
+        data: { status },
+      });
+
+      const wasActive =
+        existing.status !== "RETURNED" && existing.status !== "CANCELLED";
+      const isRestockStatus = status === "RETURNED" || status === "CANCELLED";
+
+      if (wasActive && isRestockStatus) {
+        for (const item of existing.items) {
+          if (!item.productId) continue;
+          const prod = await tx.product.findUnique({
+            where: { id: item.productId },
+          });
+          if (!prod) continue;
+          const newStock = prod.stock + item.qty;
+          await tx.product.update({
+            where: { id: prod.id },
+            data: { stock: newStock },
+          });
+          await tx.stockMovement.create({
+            data: {
+              productId: prod.id,
+              branchId: existing.branchId,
+              type:
+                status === "RETURNED"
+                  ? StockMovementType.RETURN
+                  : StockMovementType.CANCEL_RESTOCK,
+              quantity: item.qty,
+              previousStock: prod.stock,
+              newStock,
+              referenceType: "ORDER",
+              referenceId: existing.id,
+              note: `Order ${existing.orderNumber} marked ${status}`,
+            },
+          });
+        }
+      }
+
+      return order;
     });
-    return { ...updated, _id: updated.id };
+
+    if (!updated) return null;
+    return {
+      ...updated,
+      _id: updated.id,
+      subtotal: toNum(updated.subtotal),
+      discount: toNum(updated.discount),
+      totalAmount: toNum(updated.totalAmount),
+      paidAmount: toNum(updated.paidAmount),
+      dueAmount: toNum(updated.dueAmount),
+      profit: toNum(updated.profit),
+    };
   }
   const idx = mem.orders.findIndex((o) => o._id === orderId);
   if (idx === -1) return null;
@@ -406,10 +569,10 @@ export async function listPurchases(branchId?: string): Promise<SeedPurchase[]> 
       productId: r.productId || undefined,
       productTitle: r.productTitle,
       quantity: r.quantity,
-      unitCost: r.unitCost,
-      totalAmount: r.totalAmount,
-      paidAmount: r.paidAmount,
-      dueAmount: r.dueAmount,
+      unitCost: toNum(r.unitCost),
+      totalAmount: toNum(r.totalAmount),
+      paidAmount: toNum(r.paidAmount),
+      dueAmount: toNum(r.dueAmount),
       status: r.status,
       createdAt: r.createdAt.toISOString(),
     }));
@@ -442,19 +605,25 @@ export async function createPurchase(input: {
 
     const created = await prisma.$transaction(async (tx) => {
       let title = input.productTitle || "Inventory Restock";
+      let targetPrevStock: number | null = null;
+      let targetProductId: string | null = null;
+
       if (input.productId) {
         const target = await tx.product.findUnique({
           where: { id: input.productId },
         });
         if (target) {
           title = target.title;
+          targetPrevStock = target.stock;
+          targetProductId = target.id;
           await tx.product.update({
             where: { id: target.id },
             data: { stock: target.stock + qty },
           });
         }
       }
-      return tx.purchase.create({
+
+      const purchase = await tx.purchase.create({
         data: {
           invoiceNo,
           branchId: resolvedBranchId,
@@ -470,11 +639,33 @@ export async function createPurchase(input: {
           status: "RECEIVED",
         },
       });
+
+      if (targetProductId !== null && targetPrevStock !== null) {
+        await tx.stockMovement.create({
+          data: {
+            productId: targetProductId,
+            branchId: resolvedBranchId,
+            type: StockMovementType.PURCHASE,
+            quantity: qty,
+            previousStock: targetPrevStock,
+            newStock: targetPrevStock + qty,
+            referenceType: "PURCHASE",
+            referenceId: purchase.id,
+            note: `Purchase ${purchase.invoiceNo}`,
+          },
+        });
+      }
+
+      return purchase;
     });
 
     return {
       ...created,
       _id: created.id,
+      unitCost: toNum(created.unitCost),
+      totalAmount: toNum(created.totalAmount),
+      paidAmount: toNum(created.paidAmount),
+      dueAmount: toNum(created.dueAmount),
       createdAt: created.createdAt.toISOString(),
     };
   }
@@ -524,8 +715,8 @@ export async function listQuotations(
       customerName: r.customerName,
       customerPhone: r.customerPhone,
       itemsSummary: r.itemsSummary,
-      totalAmount: r.totalAmount,
-      validUntil: r.validUntil,
+      totalAmount: toNum(r.totalAmount),
+      validUntil: toDateOnly(r.validUntil),
       status: r.status,
       createdAt: r.createdAt.toISOString(),
     }));
@@ -560,13 +751,15 @@ export async function createQuotation(input: {
         customerPhone: input.customerPhone || "",
         itemsSummary: input.itemsSummary,
         totalAmount: input.totalAmount,
-        validUntil,
+        validUntil: new Date(validUntil),
         status: "SENT",
       },
     });
     return {
       ...created,
       _id: created.id,
+      totalAmount: toNum(created.totalAmount),
+      validUntil: toDateOnly(created.validUntil),
       createdAt: created.createdAt.toISOString(),
     };
   }
@@ -589,7 +782,14 @@ export async function createQuotation(input: {
 export async function listDealers(): Promise<SeedDealer[]> {
   if (isDatabaseConnected()) {
     const rows = await prisma.dealer.findMany({ orderBy: { createdAt: "desc" } });
-    return rows.map((r) => ({ ...r, _id: r.id }));
+    return rows.map((r) => ({
+      ...r,
+      _id: r.id,
+      creditLimit: toNum(r.creditLimit),
+      dueBalance: toNum(r.dueBalance),
+      totalPurchases: toNum(r.totalPurchases),
+      discountPercent: toNum(r.discountPercent),
+    }));
   }
   return mem.dealers;
 }
@@ -597,23 +797,68 @@ export async function listDealers(): Promise<SeedDealer[]> {
 export async function createDealer(input: Omit<SeedDealer, "_id">) {
   if (isDatabaseConnected()) {
     const created = await prisma.dealer.create({ data: input });
-    return { ...created, _id: created.id };
+    return {
+      ...created,
+      _id: created.id,
+      creditLimit: toNum(created.creditLimit),
+      dueBalance: toNum(created.dueBalance),
+      totalPurchases: toNum(created.totalPurchases),
+      discountPercent: toNum(created.discountPercent),
+    };
   }
   const item: SeedDealer = { _id: `dlr-${randomUUID().slice(0, 8)}`, ...input };
   mem.dealers.unshift(item);
   return item;
 }
 
-export async function recordDealerPayment(dealerId: string, amount: number) {
+export async function recordDealerPayment(
+  dealerId: string,
+  amount: number,
+  options?: {
+    branchId?: string;
+    paymentMethod?: PaymentMethod;
+    referenceNo?: string;
+    note?: string;
+  }
+) {
   const pay = Math.max(0, amount);
   if (isDatabaseConnected()) {
-    const existing = await prisma.dealer.findUnique({ where: { id: dealerId } });
-    if (!existing) return null;
-    const updated = await prisma.dealer.update({
-      where: { id: dealerId },
-      data: { dueBalance: Math.max(0, existing.dueBalance - pay) },
+    const updated = await prisma.$transaction(async (tx) => {
+      const existing = await tx.dealer.findUnique({ where: { id: dealerId } });
+      if (!existing) return null;
+
+      const currentDue = toNum(existing.dueBalance);
+      const nextDue = Math.max(0, Math.round((currentDue - pay) * 100) / 100);
+
+      const dealer = await tx.dealer.update({
+        where: { id: dealerId },
+        data: { dueBalance: nextDue },
+      });
+
+      if (pay > 0) {
+        await tx.dealerPayment.create({
+          data: {
+            dealerId: dealer.id,
+            branchId: options?.branchId || null,
+            amount: pay,
+            paymentMethod: options?.paymentMethod || "CASH",
+            referenceNo: options?.referenceNo || "",
+            note: options?.note || "Dealer due payment",
+          },
+        });
+      }
+
+      return dealer;
     });
-    return { ...updated, _id: updated.id };
+    if (!updated) return null;
+    return {
+      ...updated,
+      _id: updated.id,
+      creditLimit: toNum(updated.creditLimit),
+      dueBalance: toNum(updated.dueBalance),
+      totalPurchases: toNum(updated.totalPurchases),
+      discountPercent: toNum(updated.discountPercent),
+    };
   }
   const idx = mem.dealers.findIndex((d) => d._id === dealerId);
   if (idx === -1) return null;
@@ -646,7 +891,12 @@ export async function listCustomers(
       },
       orderBy: { createdAt: "desc" },
     });
-    return rows.map((r) => ({ ...r, _id: r.id }));
+    return rows.map((r) => ({
+      ...r,
+      _id: r.id,
+      totalSpent: toNum(r.totalSpent),
+      dueAmount: toNum(r.dueAmount),
+    }));
   }
 
   return mem.customers.filter((c) => {
@@ -666,7 +916,12 @@ export async function listCustomers(
 export async function createCustomer(input: Omit<SeedCustomer, "_id">) {
   if (isDatabaseConnected()) {
     const created = await prisma.customer.create({ data: input });
-    return { ...created, _id: created.id };
+    return {
+      ...created,
+      _id: created.id,
+      totalSpent: toNum(created.totalSpent),
+      dueAmount: toNum(created.dueAmount),
+    };
   }
   const item: SeedCustomer = {
     _id: `cus-${randomUUID().slice(0, 8)}`,
@@ -691,7 +946,7 @@ export async function listEmployees(
       phone: r.phone,
       role: PRISMA_TO_ROLE[r.role],
       branchId: r.branchId,
-      salary: r.salary,
+      salary: toNum(r.salary),
       isActive: r.isActive,
     }));
   }
@@ -719,6 +974,7 @@ export async function createEmployee(input: Omit<SeedEmployee, "_id">) {
     return {
       ...created,
       _id: created.id,
+      salary: toNum(created.salary),
       role: PRISMA_TO_ROLE[created.role],
     };
   }

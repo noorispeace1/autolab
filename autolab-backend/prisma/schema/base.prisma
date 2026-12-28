@@ -1,0 +1,32 @@
+// ============================================================================
+// AutoLab Prisma Configuration & Shared Types
+// Folder-based multi-file schema (supported natively in Prisma 6+).
+// Entry directory configured in package.json -> "prisma.schema": "prisma/schema"
+//
+// Design conventions:
+//   - Monetary values use Decimal(12, 2) to avoid IEEE-754 floating-point drift.
+//   - Percentages use Decimal(5, 2) (e.g. 0.00 - 100.00).
+//   - Historical/financial relations use onDelete: Restrict (never Cascade) so
+//     deleting a master record (Branch/Product/Dealer) cannot erase ledger data.
+//   - Use isActive flags / status enums to deactivate master records instead.
+//   - Snapshot fields (title, customerName, supplierName, buyingPrice) preserve
+//     invoice history even if catalog or contact records change later.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Shared payment methods used across sales orders and dealer ledger payments.
+enum PaymentMethod {
+  CASH
+  BANK
+  BKASH
+  NAGAD
+  DUE
+}

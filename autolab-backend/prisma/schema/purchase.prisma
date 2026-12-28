@@ -1,0 +1,60 @@
+// ============================================================================
+// Procurement Domain — Suppliers & Purchase Invoices
+// - Supplier FK is optional so ad-hoc restocks keep working with snapshot fields.
+// - Receiving a purchase increments Product.stock and logs a StockMovement.
+// ============================================================================
+
+enum PurchaseStatus {
+  RECEIVED
+  PENDING
+  CANCELLED
+}
+
+model Supplier {
+  id          String   @id @default(cuid())
+  name        String
+  companyName String   @default("")
+  phone       String
+  email       String   @default("")
+  address     String   @default("")
+  dueBalance  Decimal  @default(0) @db.Decimal(12, 2)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  purchases Purchase[]
+
+  @@index([phone])
+  @@index([isActive])
+  @@map("suppliers")
+}
+
+model Purchase {
+  id            String         @id @default(cuid())
+  invoiceNo     String         @unique
+  branchId      String
+  supplierId    String?
+  supplierName  String
+  supplierPhone String         @default("")
+  productId     String?
+  productTitle  String         @default("")
+  quantity      Int
+  unitCost      Decimal        @db.Decimal(12, 2)
+  totalAmount   Decimal        @db.Decimal(12, 2)
+  paidAmount    Decimal        @db.Decimal(12, 2)
+  dueAmount     Decimal        @db.Decimal(12, 2)
+  status        PurchaseStatus @default(RECEIVED)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  branch   Branch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  supplier Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  product  Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([branchId, createdAt])
+  @@index([status])
+  @@index([supplierId])
+  @@index([productId])
+  @@index([supplierPhone])
+  @@map("purchases")
+}

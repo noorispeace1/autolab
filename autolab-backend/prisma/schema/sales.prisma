@@ -1,0 +1,135 @@
+// ============================================================================
+// Sales Domain — Orders, Line Items & Quotations
+// - Financial totals use Decimal(12, 2).
+// - Customer/Dealer FKs are optional so walk-in POS orders work seamlessly.
+// - Snapshot fields preserve invoice details even if contacts/products change.
+// - Quotations can convert 1-to-1 into an Order via `convertedOrderId`.
+// ============================================================================
+
+enum OrderChannel {
+  pos
+  website
+  apps
+  dealer
+  wholesale
+  retail
+}
+
+enum OrderStatus {
+  COMPLETED
+  PENDING
+  PROCESSING
+  RETURNED
+  CANCELLED
+}
+
+enum QuotationStatus {
+  DRAFT
+  SENT
+  APPROVED
+  EXPIRED
+}
+
+model Order {
+  id            String        @id @default(cuid())
+  orderNumber   String        @unique
+  branchId      String
+  customerId    String?
+  dealerId      String?
+  customerName  String
+  customerPhone String        @default("")
+  channel       OrderChannel  @default(pos)
+  paymentMethod PaymentMethod @default(CASH)
+  subtotal      Decimal       @db.Decimal(12, 2)
+  discount      Decimal       @default(0) @db.Decimal(12, 2)
+  totalAmount   Decimal       @db.Decimal(12, 2)
+  paidAmount    Decimal       @db.Decimal(12, 2)
+  dueAmount     Decimal       @db.Decimal(12, 2)
+  profit        Decimal       @default(0) @db.Decimal(12, 2)
+  status        OrderStatus   @default(COMPLETED)
+  notes         String        @default("")
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Restrict protects accounting history from accidental branch deletion.
+  branch    Branch      @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  customer  Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  dealer    Dealer?     @relation(fields: [dealerId], references: [id], onDelete: SetNull)
+  items     OrderItem[]
+  quotation Quotation?
+
+  @@index([branchId, createdAt])
+  @@index([branchId, status])
+  @@index([status])
+  @@index([channel])
+  @@index([customerId])
+  @@index([dealerId])
+  @@index([customerPhone])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  productId   String?
+  /// Snapshot title & cost captured at sale time for accurate historical profit.
+  title       String
+  qty         Int
+  unitPrice   Decimal @db.Decimal(12, 2)
+  buyingPrice Decimal @db.Decimal(12, 2)
+  total       Decimal @db.Decimal(12, 2)
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+model Quotation {
+  id               String          @id @default(cuid())
+  quoteNo          String          @unique
+  branchId         String
+  customerId       String?
+  dealerId         String?
+  convertedOrderId String?         @unique
+  customerName     String
+  customerPhone    String          @default("")
+  itemsSummary     String          @default("")
+  totalAmount      Decimal         @db.Decimal(12, 2)
+  validUntil       DateTime        @db.Date
+  status           QuotationStatus @default(DRAFT)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  customer       Customer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  dealer         Dealer?         @relation(fields: [dealerId], references: [id], onDelete: SetNull)
+  convertedOrder Order?          @relation(fields: [convertedOrderId], references: [id], onDelete: SetNull)
+  items          QuotationItem[]
+
+  @@index([branchId, status])
+  @@index([customerId])
+  @@index([dealerId])
+  @@index([validUntil])
+  @@map("quotations")
+}
+
+model QuotationItem {
+  id          String  @id @default(cuid())
+  quotationId String
+  productId   String?
+  title       String
+  qty         Int
+  unitPrice   Decimal @db.Decimal(12, 2)
+  total       Decimal @db.Decimal(12, 2)
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  product   Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([quotationId])
+  @@index([productId])
+  @@map("quotation_items")
+}

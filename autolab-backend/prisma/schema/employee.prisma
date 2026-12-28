@@ -1,0 +1,30 @@
+// ============================================================================
+// Workforce Domain — Employees & RBAC Roles
+// ============================================================================
+
+enum EmployeeRole {
+  SUPER_ADMIN
+  BRANCH_MANAGER
+  SALES_EXECUTIVE
+  ACCOUNTANT
+  STORE_KEEPER
+}
+
+model Employee {
+  id        String       @id @default(cuid())
+  name      String
+  email     String       @unique
+  phone     String
+  role      EmployeeRole @default(SALES_EXECUTIVE)
+  branchId  String
+  salary    Decimal      @default(18000) @db.Decimal(12, 2)
+  isActive  Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([branchId, isActive])
+  @@index([role])
+  @@map("employees")
+}

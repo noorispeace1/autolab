@@ -1,0 +1,28 @@
+// ============================================================================
+// Organization Domain — Multi-Branch Hubs
+// Soft-deactivate via `isActive = false`; referenced ledgers use Restrict.
+// ============================================================================
+
+model Branch {
+  id          String   @id @default(cuid())
+  name        String
+  code        String   @unique
+  address     String   @default("")
+  phone       String   @default("")
+  managerName String   @default("Branch Manager")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Branch-scoped domain aggregates
+  products       Product[]
+  stockMovements StockMovement[]
+  orders         Order[]
+  purchases      Purchase[]
+  quotations     Quotation[]
+  dealerPayments DealerPayment[]
+  employees      Employee[]
+
+  @@index([isActive])
+  @@map("branches")
+}
