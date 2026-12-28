@@ -58,6 +58,7 @@ import { DealerOrders } from "@/components/admin/dealer-orders";
 import { DealerSettings } from "@/components/admin/dealer-settings";
 import { CustomerManagement } from "@/components/admin/customer-management";
 import { PosOrderCreator } from "@/components/admin/pos-order-creator";
+import { SalesOrdersView } from "@/components/admin/sales-orders-view";
 import { adminApi, setStoredAdminToken } from "@/lib/admin-api";
 import { useStore } from "@/context/store-context";
 import type {
@@ -801,6 +802,15 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
               branchId={branchId}
               branches={overview?.branches ?? []}
               onBack={() => setActiveSection("dashboard")}
+              onDataChanged={fetchOverview}
+            />
+          ) : activeSection === "orders" ? (
+            <SalesOrdersView
+              key={`orders-${branchId}-${globalSearch}`}
+              branchId={branchId}
+              branches={overview?.branches ?? []}
+              globalSearch={globalSearch}
+              onOpenPos={() => setActiveSection("pos")}
               onDataChanged={fetchOverview}
             />
           ) : activeSection === "dealer-orders" ? (
