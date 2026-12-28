@@ -74,6 +74,12 @@ export function LoginForm() {
       return;
     }
 
+    if (res.isAdmin) {
+      toast.success("Super Admin verified! Opening Dashboard...");
+      router.push("/admin");
+      return;
+    }
+
     toast.success("Welcome back to AutoLab!");
     router.push("/");
   };

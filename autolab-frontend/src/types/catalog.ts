@@ -84,7 +84,8 @@ export interface AuthUser {
   email: string;
   phone?: string;
   avatar?: string;
-  provider?: "credentials" | "google";
+  role?: string;
+  provider?: "credentials" | "google" | "admin";
 }
 
 export type Language = "en" | "bn";

@@ -27,6 +27,8 @@ export interface AuthActionResult {
   ok: boolean;
   code?: string;
   error?: string;
+  isAdmin?: boolean;
+  adminToken?: string;
 }
 
 interface StoreContextValue {
@@ -152,7 +154,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
 
         setUser(data.user);
-        return { ok: true };
+        if (data.adminToken && typeof window !== "undefined") {
+          try {
+            localStorage.setItem("autolab_admin_token", data.adminToken);
+          } catch {
+            // Ignore storage errors
+          }
+        }
+        return {
+          ok: true,
+          isAdmin: Boolean(data.isAdmin),
+          adminToken: data.adminToken,
+        };
       } catch {
         return {
           ok: false,
@@ -184,7 +197,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
 
         setUser(data.user);
-        return { ok: true };
+        if (data.adminToken && typeof window !== "undefined") {
+          try {
+            localStorage.setItem("autolab_admin_token", data.adminToken);
+          } catch {
+            // Ignore storage errors
+          }
+        }
+        return {
+          ok: true,
+          isAdmin: Boolean(data.isAdmin),
+          adminToken: data.adminToken,
+        };
       } catch {
         return {
           ok: false,
@@ -200,6 +224,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       await fetch("/api/auth/logout", { method: "POST" });
     } catch {
       // Ignore network errors
+    }
+    try {
+      localStorage.removeItem("autolab_admin_token");
+    } catch {
+      // Ignore storage errors
     }
     setUser(null);
     toast.success("Signed out successfully");

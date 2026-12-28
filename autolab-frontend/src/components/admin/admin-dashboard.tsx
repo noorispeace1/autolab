@@ -38,9 +38,11 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { useRouter } from "next/navigation";
 import { SalesPurchaseChart } from "@/components/admin/sales-purchase-chart";
 import { AdminSectionViews } from "@/components/admin/admin-section-views";
-import { adminApi } from "@/lib/admin-api";
+import { adminApi, setStoredAdminToken } from "@/lib/admin-api";
+import { useStore } from "@/context/store-context";
 import type {
   AdminSectionKey,
   DashboardOverviewResponse,
@@ -128,6 +130,8 @@ const formatMoney = (value: number) =>
   })}`;
 
 export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
+  const router = useRouter();
+  const { logoutUser } = useStore();
   const [activeSection, setActiveSection] =
     useState<AdminSectionKey>("dashboard");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -277,15 +281,20 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
           </div>
         ) : null}
 
-        <Link
-          href="/auth/login"
-          className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-red-200 bg-red-50/70 hover:bg-red-100 text-[#DC2626] text-xs font-bold transition"
+        <button
+          type="button"
+          onClick={async () => {
+            setStoredAdminToken(null);
+            await logoutUser();
+            router.push("/auth/login");
+          }}
+          className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-red-200 bg-red-50/70 hover:bg-red-100 text-[#DC2626] text-xs font-bold transition cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" />
           {!sidebarCollapsed || isMobile ? (
             <span>Logout (লগআউট)</span>
           ) : null}
-        </Link>
+        </button>
       </div>
     </div>
   );

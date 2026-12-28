@@ -14,11 +14,37 @@ import type {
 export const ADMIN_API_BASE =
   process.env.NEXT_PUBLIC_ADMIN_API_URL || "http://localhost:5000/api/v1";
 
+export const ADMIN_TOKEN_STORAGE_KEY = "autolab_admin_token";
+
+export function getStoredAdminToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAdminToken(token: string | null) {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) {
+      localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, token);
+    } else {
+      localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getStoredAdminToken();
   const res = await fetch(`${ADMIN_API_BASE}${path}`, {
     ...init,
     headers: {
       "content-type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers ?? {}),
     },
     cache: "no-store",
@@ -33,6 +59,22 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const adminApi = {
+  login(email: string, password: string) {
+    return request<{
+      token: string;
+      user: { id: string; name: string; email: string; role: string };
+    }>("/auth/admin/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+  },
+
+  me() {
+    return request<{ id: string; name: string; email: string; role: string }>(
+      "/auth/admin/me"
+    );
+  },
+
   getOverview(params: {
     branchId: string;
     range: DateRangeKey;
