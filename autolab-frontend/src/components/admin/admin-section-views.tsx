@@ -3,15 +3,11 @@
 import React, { useEffect, useState } from "react";
 import {
   Building2,
-  CheckCircle2,
   FileText,
   Package,
   Plus,
   RotateCcw,
   ShoppingCart,
-  Store,
-  Users,
-  Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -20,8 +16,6 @@ import { Badge } from "@/components/ui/badge";
 import { adminApi } from "@/lib/admin-api";
 import type {
   AdminBranch,
-  AdminCustomer,
-  AdminDealer,
   AdminEmployee,
   AdminOrder,
   AdminProduct,
@@ -31,7 +25,31 @@ import type {
 } from "@/types/admin";
 
 interface SectionViewProps {
-  section: Exclude<AdminSectionKey, "dashboard">;
+  section: Exclude<
+    AdminSectionKey,
+    | "dashboard"
+    | "dealers"
+    | "dealer-orders"
+    | "dealer-ledger"
+    | "dealer-settings"
+    | "customers-all"
+    | "customers-apps"
+    | "customers-website"
+    | "customers-wholesale"
+    | "customers-retail"
+    | "customers-dealer"
+    | "products"
+    | "categories"
+    | "subcategories"
+    | "childcategories"
+    | "brands"
+    | "barcode"
+    | "coupons"
+    | "reviews"
+    | "stock-transfers"
+    | "suppliers"
+    | "zones"
+  >;
   branchId: string;
   globalSearch: string;
   branches: AdminBranch[];
@@ -55,8 +73,6 @@ export function AdminSectionViews({
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [purchases, setPurchases] = useState<AdminPurchase[]>([]);
   const [quotations, setQuotations] = useState<AdminQuotation[]>([]);
-  const [dealers, setDealers] = useState<AdminDealer[]>([]);
-  const [customers, setCustomers] = useState<AdminCustomer[]>([]);
   const [employees, setEmployees] = useState<AdminEmployee[]>([]);
   const [branchList, setBranchList] = useState<AdminBranch[]>(branches);
   const [loading, setLoading] = useState(false);
@@ -77,22 +93,6 @@ export function AdminSectionViews({
     customerPhone: "",
     itemsSummary: "",
     totalAmount: "",
-  });
-
-  const [dealerForm, setDealerForm] = useState({
-    name: "",
-    shopName: "",
-    phone: "",
-    district: "Jashore",
-    discountPercent: 10,
-  });
-
-  const [customerForm, setCustomerForm] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    address: "",
-    type: "retail" as AdminCustomer["type"],
   });
 
   const [productForm, setProductForm] = useState({
@@ -134,8 +134,7 @@ export function AdminSectionViews({
       if (
         section === "pos" ||
         section === "orders" ||
-        section === "returns" ||
-        section === "dealer-orders"
+        section === "returns"
       ) {
         const [ords, prds] = await Promise.all([
           adminApi.getOrders(
@@ -145,26 +144,13 @@ export function AdminSectionViews({
           ),
           adminApi.getProducts(branchId),
         ]);
-        setOrders(
-          section === "dealer-orders"
-            ? ords.filter((o) => o.channel === "dealer")
-            : ords
-        );
+        setOrders(ords);
         setProducts(prds);
         if (!posForm.productId && prds[0]) {
           setPosForm((prev) => ({ ...prev, productId: prds[0]._id }));
         }
       } else if (section === "quotations") {
         setQuotations(await adminApi.getQuotations(branchId));
-      } else if (
-        section === "dealers" ||
-        section === "dealer-ledger" ||
-        section === "dealer-settings"
-      ) {
-        setDealers(await adminApi.getDealers());
-      } else if (section.startsWith("customers-")) {
-        const type = section.replace("customers-", "");
-        setCustomers(await adminApi.getCustomers(type, globalSearch));
       } else if (section === "stock") {
         setProducts(await adminApi.getProducts(branchId, globalSearch));
       } else if (section === "purchases") {
@@ -259,70 +245,6 @@ export function AdminSectionViews({
         customerPhone: "",
         itemsSummary: "",
         totalAmount: "",
-      });
-      await refreshActiveSection();
-      onDataChanged();
-    } catch (err) {
-      toast.error((err as Error).message);
-    }
-  };
-
-  const handleCreateDealer = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await adminApi.createDealer({
-        ...dealerForm,
-        address: dealerForm.district,
-        creditLimit: 250000,
-        dueBalance: 0,
-        totalPurchases: 0,
-        totalOrders: 0,
-        isActive: true,
-      });
-      toast.success("Dealer added!");
-      setDealerForm({
-        name: "",
-        shopName: "",
-        phone: "",
-        district: "Jashore",
-        discountPercent: 10,
-      });
-      await refreshActiveSection();
-      onDataChanged();
-    } catch (err) {
-      toast.error((err as Error).message);
-    }
-  };
-
-  const handlePayDealer = async (dealer: AdminDealer) => {
-    const payAmt = Math.min(dealer.dueBalance, 5000);
-    if (payAmt <= 0) return;
-    try {
-      await adminApi.payDealer(dealer._id, payAmt);
-      toast.success(`Collected ${fmtBDT(payAmt)} from ${dealer.shopName}`);
-      await refreshActiveSection();
-      onDataChanged();
-    } catch (err) {
-      toast.error((err as Error).message);
-    }
-  };
-
-  const handleCreateCustomer = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await adminApi.createCustomer({
-        ...customerForm,
-        totalOrders: 0,
-        totalSpent: 0,
-        dueAmount: 0,
-      });
-      toast.success("Customer saved!");
-      setCustomerForm({
-        name: "",
-        email: "",
-        phone: "",
-        address: "",
-        type: "retail",
       });
       await refreshActiveSection();
       onDataChanged();
@@ -585,16 +507,11 @@ export function AdminSectionViews({
     );
   }
 
-  // --- Orders / Returns / Dealer Orders ---
-  if (
-    section === "orders" ||
-    section === "returns" ||
-    section === "dealer-orders"
-  ) {
+  // --- Orders / Returns ---
+  if (section === "orders" || section === "returns") {
     const titleMap = {
       orders: "Sales & Orders (সকল অর্ডার)",
       returns: "Order Returns (রিটার্ন তালিকা)",
-      "dealer-orders": "Dealer Orders (ডিলার অর্ডার)",
     };
     return (
       <OrdersTable
@@ -706,247 +623,6 @@ export function AdminSectionViews({
                       <Badge className="bg-purple-50 text-purple-700 border border-purple-200">
                         {q.status}
                       </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // --- Dealers / Ledger / Settings ---
-  if (
-    section === "dealers" ||
-    section === "dealer-ledger" ||
-    section === "dealer-settings"
-  ) {
-    return (
-      <div className="space-y-5">
-        {section === "dealers" ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
-            <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2 mb-4">
-              <Store className="w-5 h-5 text-red-600" />
-              <span>Add New Dealer (নতুন ডিলার)</span>
-            </h3>
-            <form
-              onSubmit={handleCreateDealer}
-              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3"
-            >
-              <Input
-                required
-                placeholder="Owner Name"
-                value={dealerForm.name}
-                onChange={(e) =>
-                  setDealerForm((d) => ({ ...d, name: e.target.value }))
-                }
-                className="h-10 rounded-xl"
-              />
-              <Input
-                required
-                placeholder="Shop Name"
-                value={dealerForm.shopName}
-                onChange={(e) =>
-                  setDealerForm((d) => ({ ...d, shopName: e.target.value }))
-                }
-                className="h-10 rounded-xl"
-              />
-              <Input
-                required
-                placeholder="Phone"
-                value={dealerForm.phone}
-                onChange={(e) =>
-                  setDealerForm((d) => ({ ...d, phone: e.target.value }))
-                }
-                className="h-10 rounded-xl"
-              />
-              <Input
-                placeholder="District"
-                value={dealerForm.district}
-                onChange={(e) =>
-                  setDealerForm((d) => ({ ...d, district: e.target.value }))
-                }
-                className="h-10 rounded-xl"
-              />
-              <Button
-                type="submit"
-                className="h-10 rounded-xl bg-red-600 hover:bg-red-700 text-white cursor-pointer"
-              >
-                + Add Dealer
-              </Button>
-            </form>
-          </div>
-        ) : null}
-
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
-          <div className="px-5 py-4 border-b border-slate-100 font-bold text-slate-900">
-            {section === "dealer-ledger"
-              ? "Dealer Ledger (বাকি ও হিসাব)"
-              : section === "dealer-settings"
-                ? "Dealer Settings & Discounts"
-                : `Dealers List (${dealers.length})`}
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 text-slate-500 text-xs uppercase">
-                <tr>
-                  <th className="px-4 py-3">Shop / Owner</th>
-                  <th className="px-4 py-3">District</th>
-                  <th className="px-4 py-3">Total Purchases</th>
-                  <th className="px-4 py-3">Discount %</th>
-                  <th className="px-4 py-3">Due Balance</th>
-                  <th className="px-4 py-3">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {dealers.map((d) => (
-                  <tr key={d._id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-900">
-                        {d.shopName}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        {d.name} • {d.phone}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">{d.district}</td>
-                    <td className="px-4 py-3 font-semibold text-slate-900">
-                      {fmtBDT(d.totalPurchases)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge className="bg-indigo-50 text-indigo-700">
-                        {d.discountPercent}% OFF
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3 font-bold text-amber-600">
-                      {fmtBDT(d.dueBalance)}
-                    </td>
-                    <td className="px-4 py-3">
-                      {d.dueBalance > 0 ? (
-                        <Button
-                          size="xs"
-                          onClick={() => handlePayDealer(d)}
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg cursor-pointer"
-                        >
-                          <Wallet className="w-3 h-3 mr-1" />
-                          Collect ৳5k
-                        </Button>
-                      ) : (
-                        <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Settled
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // --- Customers ---
-  if (section.startsWith("customers-")) {
-    return (
-      <div className="space-y-5">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
-          <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2 mb-4">
-            <Users className="w-5 h-5 text-red-600" />
-            <span>Add Customer</span>
-          </h3>
-          <form
-            onSubmit={handleCreateCustomer}
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3"
-          >
-            <Input
-              required
-              placeholder="Full Name"
-              value={customerForm.name}
-              onChange={(e) =>
-                setCustomerForm((c) => ({ ...c, name: e.target.value }))
-              }
-              className="h-10 rounded-xl"
-            />
-            <Input
-              required
-              placeholder="Phone"
-              value={customerForm.phone}
-              onChange={(e) =>
-                setCustomerForm((c) => ({ ...c, phone: e.target.value }))
-              }
-              className="h-10 rounded-xl"
-            />
-            <Input
-              placeholder="Email"
-              value={customerForm.email}
-              onChange={(e) =>
-                setCustomerForm((c) => ({ ...c, email: e.target.value }))
-              }
-              className="h-10 rounded-xl"
-            />
-            <select
-              value={customerForm.type}
-              onChange={(e) =>
-                setCustomerForm((c) => ({
-                  ...c,
-                  type: e.target.value as AdminCustomer["type"],
-                }))
-              }
-              className="h-10 rounded-xl border border-input bg-white px-3 text-sm"
-            >
-              <option value="retail">Retail</option>
-              <option value="wholesale">Wholesale</option>
-              <option value="website">Website</option>
-              <option value="apps">Apps</option>
-            </select>
-            <Button
-              type="submit"
-              className="h-10 rounded-xl bg-red-600 hover:bg-red-700 text-white cursor-pointer"
-            >
-              + Save Customer
-            </Button>
-          </form>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
-          <div className="px-5 py-4 border-b border-slate-100 font-bold text-slate-900 capitalize">
-            {section.replace("customers-", "")} Customers ({customers.length})
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 text-slate-500 text-xs uppercase">
-                <tr>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Type</th>
-                  <th className="px-4 py-3">Orders</th>
-                  <th className="px-4 py-3">Total Spent</th>
-                  <th className="px-4 py-3">Due</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {customers.map((c) => (
-                  <tr key={c._id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-900">{c.name}</p>
-                      <p className="text-xs text-slate-500">
-                        {c.phone} {c.email ? `• ${c.email}` : ""}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge className="capitalize bg-slate-100 text-slate-700">
-                        {c.type}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">{c.totalOrders}</td>
-                    <td className="px-4 py-3 font-semibold text-slate-900">
-                      {fmtBDT(c.totalSpent)}
-                    </td>
-                    <td className="px-4 py-3 font-bold text-amber-600">
-                      {fmtBDT(c.dueAmount)}
                     </td>
                   </tr>
                 ))}

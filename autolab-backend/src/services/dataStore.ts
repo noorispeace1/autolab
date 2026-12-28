@@ -931,6 +931,27 @@ export async function createCustomer(input: Omit<SeedCustomer, "_id">) {
   return item;
 }
 
+export async function recordCustomerPayment(id: string, amount: number) {
+  const pay = Math.max(0, Number(amount || 0));
+  if (isDatabaseConnected()) {
+    const existing = await prisma.customer.findUnique({ where: { id } });
+    if (!existing) return null;
+    const nextDue = Math.max(0, existing.dueAmount - pay);
+    const updated = await prisma.customer.update({
+      where: { id },
+      data: { dueAmount: nextDue },
+    });
+    return { ...updated, _id: updated.id };
+  }
+  const idx = mem.customers.findIndex((c) => c._id === id);
+  if (idx === -1) return null;
+  mem.customers[idx] = {
+    ...mem.customers[idx],
+    dueAmount: Math.max(0, mem.customers[idx].dueAmount - pay),
+  };
+  return mem.customers[idx];
+}
+
 export async function listEmployees(
   branchId?: string
 ): Promise<SeedEmployee[]> {

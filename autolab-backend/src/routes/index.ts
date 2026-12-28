@@ -20,10 +20,51 @@ import {
   getPurchasesHandler,
   getQuotationsHandler,
   healthCheck,
+  payCustomerHandler,
   payDealerHandler,
   updateOrderStatusHandler,
   updateStockHandler,
 } from "../controllers/api.controller";
+
+import {
+  createBrandHandler,
+  createCategoryHandler,
+  createCouponHandler,
+  createSupplierHandler,
+  createTransferHandler,
+  createZoneHandler,
+  getBrandsHandler,
+  getCategoriesHandler,
+  getCouponsHandler,
+  getReviewsHandler,
+  getSuppliersHandler,
+  getTransfersHandler,
+  getZonesHandler,
+  toggleCouponHandler,
+  updateReviewStatusHandler,
+} from "../controllers/catalog.controller";
+
+import {
+  bulkProductOverrideHandler,
+  createDealerOrderHandler,
+  createManagedDealerHandler,
+  createSettlementHandler,
+  deleteDealerOrderHandler,
+  deleteManagedDealerHandler,
+  deleteTierSettingHandler,
+  getDealerOrdersHandler,
+  getDealerSettingsHandler,
+  getDealershipOverviewHandler,
+  saveProductOverrideHandler,
+  transferSoHandler,
+  updateDealerOrderCollectionHandler,
+  updateDealerOrderStatusHandler,
+  updateGeneralPolicyHandler,
+  updateManagedDealerHandler,
+  updateSettlementStatusHandler,
+  updateTierSettingsHandler,
+  upsertTierSettingHandler,
+} from "../controllers/dealership.controller";
 
 export const apiRouter = Router();
 
@@ -45,6 +86,7 @@ apiRouter.post("/dealers/:id/payment", payDealerHandler);
 
 apiRouter.get("/customers", getCustomersHandler);
 apiRouter.post("/customers", createCustomerHandler);
+apiRouter.post("/customers/:id/payment", payCustomerHandler);
 
 apiRouter.get("/products", getProductsHandler);
 apiRouter.post("/products", createProductHandler);
@@ -58,3 +100,60 @@ apiRouter.post("/branches", createBranchHandler);
 
 apiRouter.get("/employees", getEmployeesHandler);
 apiRouter.post("/employees", createEmployeeHandler);
+
+// Product, Stock, Supplier & Zone Management
+apiRouter.get("/categories", getCategoriesHandler);
+apiRouter.post("/categories", createCategoryHandler);
+
+apiRouter.get("/brands", getBrandsHandler);
+apiRouter.post("/brands", createBrandHandler);
+
+apiRouter.get("/coupons", getCouponsHandler);
+apiRouter.post("/coupons", createCouponHandler);
+apiRouter.patch("/coupons/:id/toggle", toggleCouponHandler);
+
+apiRouter.get("/reviews", getReviewsHandler);
+apiRouter.patch("/reviews/:id/status", updateReviewStatusHandler);
+
+apiRouter.get("/stock-transfers", getTransfersHandler);
+apiRouter.post("/stock-transfers", createTransferHandler);
+
+apiRouter.get("/suppliers", getSuppliersHandler);
+apiRouter.post("/suppliers", createSupplierHandler);
+
+apiRouter.get("/zones", getZonesHandler);
+apiRouter.post("/zones", createZoneHandler);
+
+// Dealership Management (Dealers, Settlements, SO Transfers, Tier Settings)
+apiRouter.get("/dealership/overview", getDealershipOverviewHandler);
+apiRouter.post("/dealership/dealers", createManagedDealerHandler);
+apiRouter.patch("/dealership/dealers/:id", updateManagedDealerHandler);
+apiRouter.delete("/dealership/dealers/:id", deleteManagedDealerHandler);
+apiRouter.post("/dealership/so-transfer", transferSoHandler);
+apiRouter.post("/dealership/settlements", createSettlementHandler);
+apiRouter.patch("/dealership/settlements/:id/status", updateSettlementStatusHandler);
+apiRouter.put("/dealership/tier-settings", updateTierSettingsHandler);
+
+// Dealer & SO Wholesale Orders
+apiRouter.get("/dealership/orders", getDealerOrdersHandler);
+apiRouter.post("/dealership/orders", createDealerOrderHandler);
+apiRouter.patch("/dealership/orders/:id/status", updateDealerOrderStatusHandler);
+apiRouter.patch(
+  "/dealership/orders/:id/collection",
+  updateDealerOrderCollectionHandler
+);
+apiRouter.delete("/dealership/orders/:id", deleteDealerOrderHandler);
+
+// Dealer Settings & Commission
+apiRouter.get("/dealership/settings", getDealerSettingsHandler);
+apiRouter.post("/dealership/settings/tiers", upsertTierSettingHandler);
+apiRouter.delete("/dealership/settings/tiers/:tier", deleteTierSettingHandler);
+apiRouter.put(
+  "/dealership/settings/product-overrides/:productId",
+  saveProductOverrideHandler
+);
+apiRouter.post(
+  "/dealership/settings/product-overrides/bulk",
+  bulkProductOverrideHandler
+);
+apiRouter.put("/dealership/settings/policy", updateGeneralPolicyHandler);

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { StoreProvider } from "@/context/store-context";
+import { QueryProvider } from "@/components/providers/query-provider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -33,10 +34,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full scroll-smooth antialiased`}
     >
       <body className="min-h-dvh flex flex-col bg-[#F8FAFC] text-neutral-900 overflow-x-clip">
-        <StoreProvider>
-          {children}
-          <Toaster theme="light" richColors position="top-right" />
-        </StoreProvider>
+        <QueryProvider>
+          <StoreProvider>
+            {children}
+            <Toaster theme="light" richColors position="top-right" />
+          </StoreProvider>
+        </QueryProvider>
       </body>
     </html>
   );

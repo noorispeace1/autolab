@@ -21,6 +21,7 @@ import {
   listProducts,
   listPurchases,
   listQuotations,
+  recordCustomerPayment,
   recordDealerPayment,
   updateOrderStatus,
   updateProductStock,
@@ -186,6 +187,19 @@ export async function getCustomersHandler(req: Request, res: Response) {
 export async function createCustomerHandler(req: Request, res: Response) {
   const created = await createCustomer(req.body);
   res.status(201).json({ ok: true, data: created });
+}
+
+export async function payCustomerHandler(req: Request, res: Response) {
+  const customerId = String(req.params.id);
+  const updated = await recordCustomerPayment(
+    customerId,
+    Number(req.body?.amount || 0)
+  );
+  if (!updated) {
+    res.status(404).json({ ok: false, message: "Customer not found" });
+    return;
+  }
+  res.json({ ok: true, data: updated });
 }
 
 export async function getProductsHandler(req: Request, res: Response) {
