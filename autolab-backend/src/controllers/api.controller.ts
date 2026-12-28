@@ -1,0 +1,249 @@
+import crypto from "node:crypto";
+import jwt from "jsonwebtoken";
+import type { Request, Response } from "express";
+import { env } from "../config/env";
+import { isDatabaseConnected } from "../config/database";
+import {
+  createBranch,
+  createCustomer,
+  createDealer,
+  createEmployee,
+  createOrder,
+  createProduct,
+  createPurchase,
+  createQuotation,
+  getDashboardOverview,
+  listBranches,
+  listCustomers,
+  listDealers,
+  listEmployees,
+  listOrders,
+  listProducts,
+  listPurchases,
+  listQuotations,
+  recordDealerPayment,
+  updateOrderStatus,
+  updateProductStock,
+} from "../services/dataStore";
+
+export async function healthCheck(_req: Request, res: Response) {
+  res.json({
+    ok: true,
+    service: "autolab-backend",
+    database: isDatabaseConnected() ? "connected" : "memory-fallback",
+    timestamp: new Date().toISOString(),
+  });
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+export async function adminLoginHandler(req: Request, res: Response) {
+  const email = String(req.body?.email ?? "")
+    .trim()
+    .toLowerCase();
+  const password = String(req.body?.password ?? "");
+
+  if (!env.admin.password) {
+    res.status(500).json({
+      ok: false,
+      message: "ADMIN_PASSWORD is not configured in .env",
+    });
+    return;
+  }
+
+  const emailMatches = safeEqual(email, env.admin.email);
+  const passwordMatches = safeEqual(password, env.admin.password);
+
+  if (!emailMatches || !passwordMatches) {
+    res.status(401).json({
+      ok: false,
+      message: "Invalid admin email or password",
+    });
+    return;
+  }
+
+  const adminUser = {
+    id: "super-admin",
+    name: env.admin.name,
+    email: env.admin.email,
+    role: "Super Admin",
+  };
+
+  const token = jwt.sign(adminUser, env.jwtSecret, { expiresIn: "7d" });
+
+  res.json({
+    ok: true,
+    data: {
+      token,
+      user: adminUser,
+    },
+  });
+}
+
+export async function adminMeHandler(req: Request, res: Response) {
+  const authHeader = req.headers.authorization;
+  const token = authHeader?.startsWith("Bearer ")
+    ? authHeader.slice(7).trim()
+    : "";
+
+  if (!token) {
+    res.status(401).json({ ok: false, message: "Missing bearer token" });
+    return;
+  }
+
+  try {
+    const decoded = jwt.verify(token, env.jwtSecret);
+    res.json({ ok: true, data: decoded });
+  } catch {
+    res.status(401).json({ ok: false, message: "Invalid or expired token" });
+  }
+}
+
+export async function getDashboard(req: Request, res: Response) {
+  const { branchId, range, startDate, endDate } = req.query;
+  const overview = await getDashboardOverview({
+    branchId: typeof branchId === "string" ? branchId : "all",
+    range: typeof range === "string" ? range : "month",
+    startDate: typeof startDate === "string" ? startDate : undefined,
+    endDate: typeof endDate === "string" ? endDate : undefined,
+  });
+  res.json({ ok: true, data: overview });
+}
+
+export async function getOrdersHandler(req: Request, res: Response) {
+  const { branchId, status, q } = req.query;
+  const data = await listOrders(
+    typeof branchId === "string" ? branchId : undefined,
+    typeof status === "string" ? status : undefined,
+    typeof q === "string" ? q : undefined
+  );
+  res.json({ ok: true, data });
+}
+
+export async function createOrderHandler(req: Request, res: Response) {
+  const created = await createOrder(req.body);
+  res.status(201).json({ ok: true, data: created });
+}
+
+export async function updateOrderStatusHandler(req: Request, res: Response) {
+  const orderId = String(req.params.id);
+  const { status } = req.body;
+  const updated = await updateOrderStatus(orderId, status);
+  if (!updated) {
+    res.status(404).json({ ok: false, message: "Order not found" });
+    return;
+  }
+  res.json({ ok: true, data: updated });
+}
+
+export async function getQuotationsHandler(req: Request, res: Response) {
+  const { branchId } = req.query;
+  const data = await listQuotations(
+    typeof branchId === "string" ? branchId : undefined
+  );
+  res.json({ ok: true, data });
+}
+
+export async function createQuotationHandler(req: Request, res: Response) {
+  const created = await createQuotation(req.body);
+  res.status(201).json({ ok: true, data: created });
+}
+
+export async function getDealersHandler(_req: Request, res: Response) {
+  const data = await listDealers();
+  res.json({ ok: true, data });
+}
+
+export async function createDealerHandler(req: Request, res: Response) {
+  const created = await createDealer(req.body);
+  res.status(201).json({ ok: true, data: created });
+}
+
+export async function payDealerHandler(req: Request, res: Response) {
+  const dealerId = String(req.params.id);
+  const updated = await recordDealerPayment(dealerId, Number(req.body?.amount || 0));
+  if (!updated) {
+    res.status(404).json({ ok: false, message: "Dealer not found" });
+    return;
+  }
+  res.json({ ok: true, data: updated });
+}
+
+export async function getCustomersHandler(req: Request, res: Response) {
+  const { type, q } = req.query;
+  const data = await listCustomers(
+    typeof type === "string" ? type : undefined,
+    typeof q === "string" ? q : undefined
+  );
+  res.json({ ok: true, data });
+}
+
+export async function createCustomerHandler(req: Request, res: Response) {
+  const created = await createCustomer(req.body);
+  res.status(201).json({ ok: true, data: created });
+}
+
+export async function getProductsHandler(req: Request, res: Response) {
+  const { branchId, q } = req.query;
+  const data = await listProducts(
+    typeof branchId === "string" ? branchId : undefined,
+    typeof q === "string" ? q : undefined
+  );
+  res.json({ ok: true, data });
+}
+
+export async function createProductHandler(req: Request, res: Response) {
+  const created = await createProduct(req.body);
+  res.status(201).json({ ok: true, data: created });
+}
+
+export async function updateStockHandler(req: Request, res: Response) {
+  const productId = String(req.params.id);
+  const updated = await updateProductStock(productId, Number(req.body?.stock ?? 0));
+  if (!updated) {
+    res.status(404).json({ ok: false, message: "Product not found" });
+    return;
+  }
+  res.json({ ok: true, data: updated });
+}
+
+export async function getPurchasesHandler(req: Request, res: Response) {
+  const { branchId } = req.query;
+  const data = await listPurchases(
+    typeof branchId === "string" ? branchId : undefined
+  );
+  res.json({ ok: true, data });
+}
+
+export async function createPurchaseHandler(req: Request, res: Response) {
+  const created = await createPurchase(req.body);
+  res.status(201).json({ ok: true, data: created });
+}
+
+export async function getBranchesHandler(_req: Request, res: Response) {
+  const data = await listBranches();
+  res.json({ ok: true, data });
+}
+
+export async function createBranchHandler(req: Request, res: Response) {
+  const created = await createBranch(req.body);
+  res.status(201).json({ ok: true, data: created });
+}
+
+export async function getEmployeesHandler(req: Request, res: Response) {
+  const { branchId } = req.query;
+  const data = await listEmployees(
+    typeof branchId === "string" ? branchId : undefined
+  );
+  res.json({ ok: true, data });
+}
+
+export async function createEmployeeHandler(req: Request, res: Response) {
+  const created = await createEmployee(req.body);
+  res.status(201).json({ ok: true, data: created });
+}

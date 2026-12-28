@@ -1,0 +1,156 @@
+import { EmployeeRole } from "@prisma/client";
+import { prisma } from "../config/database";
+import {
+  INITIAL_BRANCHES,
+  INITIAL_CUSTOMERS,
+  INITIAL_DEALERS,
+  INITIAL_EMPLOYEES,
+  INITIAL_ORDERS,
+  INITIAL_PRODUCTS,
+  INITIAL_PURCHASES,
+  INITIAL_QUOTATIONS,
+  type SeedEmployee,
+} from "./seedData";
+
+const ROLE_TO_PRISMA: Record<SeedEmployee["role"], EmployeeRole> = {
+  "Super Admin": EmployeeRole.SUPER_ADMIN,
+  "Branch Manager": EmployeeRole.BRANCH_MANAGER,
+  "Sales Executive": EmployeeRole.SALES_EXECUTIVE,
+  Accountant: EmployeeRole.ACCOUNTANT,
+  "Store Keeper": EmployeeRole.STORE_KEEPER,
+};
+
+export async function seedDatabaseIfEmpty(): Promise<void> {
+  try {
+    const branchCount = await prisma.branch.count();
+    if (branchCount > 0) return;
+
+    const branchIdMap = new Map<string, string>();
+    for (const b of INITIAL_BRANCHES) {
+      const created = await prisma.branch.create({
+        data: {
+          name: b.name,
+          code: b.code,
+          address: b.address,
+          phone: b.phone,
+          managerName: b.managerName,
+          isActive: b.isActive,
+        },
+      });
+      branchIdMap.set(b._id, created.id);
+    }
+
+    const defaultBranchId =
+      branchIdMap.get("branch-jashore") ||
+      Array.from(branchIdMap.values())[0];
+
+    const productIdMap = new Map<string, string>();
+    for (const p of INITIAL_PRODUCTS) {
+      const created = await prisma.product.create({
+        data: {
+          title: p.title,
+          sku: p.sku,
+          brand: p.brand,
+          category: p.category,
+          buyingPrice: p.buyingPrice,
+          sellingPrice: p.sellingPrice,
+          stock: p.stock,
+          lowStockThreshold: p.lowStockThreshold,
+          branchId: branchIdMap.get(p.branchId) || defaultBranchId,
+          unit: p.unit,
+          status: p.status,
+        },
+      });
+      productIdMap.set(p._id, created.id);
+    }
+
+    for (const o of INITIAL_ORDERS) {
+      await prisma.order.create({
+        data: {
+          orderNumber: o.orderNumber,
+          branchId: branchIdMap.get(o.branchId) || defaultBranchId,
+          customerName: o.customerName,
+          customerPhone: o.customerPhone,
+          channel: o.channel,
+          paymentMethod: o.paymentMethod,
+          subtotal: o.subtotal,
+          discount: o.discount,
+          totalAmount: o.totalAmount,
+          paidAmount: o.paidAmount,
+          dueAmount: o.dueAmount,
+          profit: o.profit,
+          status: o.status,
+          createdAt: new Date(o.createdAt),
+          items: {
+            create: o.items.map((item) => ({
+              productId: productIdMap.get(item.productId) || null,
+              title: item.title,
+              qty: item.qty,
+              unitPrice: item.unitPrice,
+              buyingPrice: item.buyingPrice,
+              total: item.total,
+            })),
+          },
+        },
+      });
+    }
+
+    for (const pur of INITIAL_PURCHASES) {
+      await prisma.purchase.create({
+        data: {
+          invoiceNo: pur.invoiceNo,
+          branchId: branchIdMap.get(pur.branchId) || defaultBranchId,
+          supplierName: pur.supplierName,
+          supplierPhone: pur.supplierPhone,
+          productId: pur.productId ? productIdMap.get(pur.productId) || null : null,
+          productTitle: pur.productTitle || "",
+          quantity: pur.quantity,
+          unitCost: pur.unitCost,
+          totalAmount: pur.totalAmount,
+          paidAmount: pur.paidAmount,
+          dueAmount: pur.dueAmount,
+          status: pur.status,
+          createdAt: new Date(pur.createdAt),
+        },
+      });
+    }
+
+    for (const q of INITIAL_QUOTATIONS) {
+      await prisma.quotation.create({
+        data: {
+          quoteNo: q.quoteNo,
+          branchId: branchIdMap.get(q.branchId) || defaultBranchId,
+          customerName: q.customerName,
+          customerPhone: q.customerPhone,
+          itemsSummary: q.itemsSummary,
+          totalAmount: q.totalAmount,
+          validUntil: q.validUntil,
+          status: q.status,
+          createdAt: new Date(q.createdAt),
+        },
+      });
+    }
+
+    await prisma.dealer.createMany({
+      data: INITIAL_DEALERS.map(({ _id: _, ...rest }) => rest),
+    });
+
+    await prisma.customer.createMany({
+      data: INITIAL_CUSTOMERS.map(({ _id: _, ...rest }) => rest),
+    });
+
+    await prisma.employee.createMany({
+      data: INITIAL_EMPLOYEES.map(({ _id: _, role, branchId, ...rest }) => ({
+        ...rest,
+        role: ROLE_TO_PRISMA[role],
+        branchId: branchIdMap.get(branchId) || defaultBranchId,
+      })),
+    });
+
+    console.log("[Seed] Initial AutoLab data seeded into PostgreSQL via Prisma.");
+  } catch (error) {
+    console.warn(
+      `[Seed] Skipped auto-seed (${(error as Error).message}). Run "npm run db:push && npm run seed" after configuring DATABASE_URL.`
+    );
+  }
+}
