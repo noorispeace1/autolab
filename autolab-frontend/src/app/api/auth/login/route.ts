@@ -27,6 +27,43 @@ export async function POST(request: Request) {
       );
     }
 
+    // 1. Check Super Admin credentials against Express + Prisma backend first
+    const backendBase =
+      process.env.NEXT_PUBLIC_ADMIN_API_URL || "http://localhost:5000/api/v1";
+    try {
+      const adminRes = await fetch(`${backendBase}/auth/admin/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, password }),
+        cache: "no-store",
+      });
+
+      if (adminRes.ok) {
+        const adminData = await adminRes.json();
+        const adminUser = adminData?.data?.user;
+        const adminToken = adminData?.data?.token;
+        if (adminUser && adminToken) {
+          const publicAdmin = {
+            id: String(adminUser.id || "super-admin"),
+            name: String(adminUser.name || "Super Admin"),
+            email: String(adminUser.email || email),
+            role: String(adminUser.role || "Super Admin"),
+            provider: "admin" as const,
+          };
+          await setSessionCookie(publicAdmin);
+          metric("auth.login", 1, { outcome: "success", provider: "admin" });
+          return NextResponse.json({
+            ok: true,
+            isAdmin: true,
+            adminToken,
+            user: publicAdmin,
+          });
+        }
+      }
+    } catch {
+      // Backend offline — fall through to normal user credential lookup
+    }
+
     const users = await readRegisteredUsers();
     const matched = users.find((u) => u.email.toLowerCase() === email);
 
