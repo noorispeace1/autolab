@@ -129,23 +129,23 @@ const DELIVERY_MODES: Array<{
   charge: number;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { key: "counter", label: "Shop Counter", charge: 0, icon: Store },
-  { key: "inside_dhaka", label: "Inside Dhaka", charge: 120, icon: Truck },
-  { key: "outside_dhaka", label: "Outside Dhaka", charge: 200, icon: Package },
-];
+    { key: "counter", label: "Shop Counter", charge: 0, icon: Store },
+    { key: "inside_dhaka", label: "Inside Dhaka", charge: 120, icon: Truck },
+    { key: "outside_dhaka", label: "Outside Dhaka", charge: 200, icon: Package },
+  ];
 
 const PAYMENT_METHOD_OPTIONS: Array<{
   key: PaymentUiKey;
   label: string;
   backendMethod: AdminOrder["paymentMethod"];
 }> = [
-  { key: "cash_counter", label: "Cash (Counter)", backendMethod: "CASH" },
-  { key: "bkash", label: "bKash", backendMethod: "BKASH" },
-  { key: "nagad", label: "Nagad", backendMethod: "NAGAD" },
-  { key: "cod", label: "Cash On Delv.", backendMethod: "DUE" },
-  { key: "card", label: "Card / Machine", backendMethod: "BANK" },
-  { key: "bank", label: "Bank Transfer", backendMethod: "BANK" },
-];
+    { key: "cash_counter", label: "Cash (Counter)", backendMethod: "CASH" },
+    { key: "bkash", label: "bKash", backendMethod: "BKASH" },
+    { key: "nagad", label: "Nagad", backendMethod: "NAGAD" },
+    { key: "cod", label: "Cash On Delv.", backendMethod: "DUE" },
+    { key: "card", label: "Card / Machine", backendMethod: "BANK" },
+    { key: "bank", label: "Bank Transfer", backendMethod: "BANK" },
+  ];
 
 const QUICK_CASH_NOTES = [500, 1000, 1500, 2000, 5000];
 const QUICK_CASH_ADDS = [50, 100, 500];
@@ -512,12 +512,12 @@ export function PosOrderCreator({
         return prev.map((item) =>
           item.id === product._id
             ? {
-                ...item,
-                qty: item.qty + 1,
-                maxStock: product.stock,
-                retailPrice: product.sellingPrice,
-                wholesalePrice: wsPrice,
-              }
+              ...item,
+              qty: item.qty + 1,
+              maxStock: product.stock,
+              retailPrice: product.sellingPrice,
+              wholesalePrice: wsPrice,
+            }
             : item
         );
       }
@@ -1004,11 +1004,10 @@ export function PosOrderCreator({
                 <button
                   type="button"
                   onClick={() => setSelectedCategory("ALL")}
-                  className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${
-                    selectedCategory === "ALL"
-                      ? "bg-[#DC2626] text-white shadow-sm shadow-red-500/20"
-                      : "bg-slate-100 hover:bg-slate-200/80 text-slate-600"
-                  }`}
+                  className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${selectedCategory === "ALL"
+                    ? "bg-[#DC2626] text-white shadow-sm shadow-red-500/20"
+                    : "bg-slate-100 hover:bg-slate-200/80 text-slate-600"
+                    }`}
                 >
                   All Products
                 </button>
@@ -1019,11 +1018,10 @@ export function PosOrderCreator({
                       key={cat}
                       type="button"
                       onClick={() => setSelectedCategory(cat)}
-                      className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${
-                        isActive
-                          ? "bg-[#DC2626] text-white shadow-sm shadow-red-500/20"
-                          : "bg-slate-100 hover:bg-slate-200/80 text-slate-600"
-                      }`}
+                      className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${isActive
+                        ? "bg-[#DC2626] text-white shadow-sm shadow-red-500/20"
+                        : "bg-slate-100 hover:bg-slate-200/80 text-slate-600"
+                        }`}
                     >
                       {cat}
                     </button>
@@ -1060,11 +1058,10 @@ export function PosOrderCreator({
                   <button
                     type="button"
                     onClick={() => setViewMode("list")}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                      viewMode === "list"
-                        ? "bg-white text-slate-900 shadow-xs"
-                        : "text-slate-500 hover:text-slate-800"
-                    }`}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${viewMode === "list"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                      }`}
                   >
                     <List className="w-3.5 h-3.5" />
                     <span>List View</span>
@@ -1072,11 +1069,10 @@ export function PosOrderCreator({
                   <button
                     type="button"
                     onClick={() => setViewMode("grid")}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                      viewMode === "grid"
-                        ? "bg-white text-slate-900 shadow-xs"
-                        : "text-slate-500 hover:text-slate-800"
-                    }`}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${viewMode === "grid"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                      }`}
                   >
                     <LayoutGrid className="w-3.5 h-3.5" />
                     <span>Grid View</span>
@@ -1165,15 +1161,14 @@ export function PosOrderCreator({
                           onClick={() => {
                             if (!isOut) addProductToCart(p);
                           }}
-                          className={`transition-colors ${
-                            isOut
-                              ? "opacity-55 bg-slate-50/60"
-                              : isFlashing
-                                ? "bg-emerald-50/80"
-                                : inCartQty > 0
-                                  ? "bg-red-50/35 hover:bg-red-50/60 cursor-pointer"
-                                  : "hover:bg-slate-50/80 cursor-pointer"
-                          }`}
+                          className={`transition-colors ${isOut
+                            ? "opacity-55 bg-slate-50/60"
+                            : isFlashing
+                              ? "bg-emerald-50/80"
+                              : inCartQty > 0
+                                ? "bg-red-50/35 hover:bg-red-50/60 cursor-pointer"
+                                : "hover:bg-slate-50/80 cursor-pointer"
+                            }`}
                         >
                           <td className="py-2.5 pl-4 pr-2 whitespace-nowrap">
                             <span className="inline-block px-2 py-0.5 rounded-md border border-blue-200 bg-blue-50/60 text-blue-700 font-mono text-[10px] font-bold">
@@ -1202,32 +1197,29 @@ export function PosOrderCreator({
                           </td>
                           <td className="py-2.5 px-2 whitespace-nowrap">
                             <span
-                              className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                isOut
-                                  ? "bg-red-100 text-red-700"
-                                  : isLow
-                                    ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                    : "bg-emerald-50 text-emerald-700 border border-emerald-200/70"
-                              }`}
+                              className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${isOut
+                                ? "bg-red-100 text-red-700"
+                                : isLow
+                                  ? "bg-amber-50 text-amber-700 border border-amber-200"
+                                  : "bg-emerald-50 text-emerald-700 border border-emerald-200/70"
+                                }`}
                             >
                               {isOut ? "Out of stock" : `${p.stock} in stock`}
                             </span>
                           </td>
                           <td
-                            className={`py-2.5 px-2 text-right font-extrabold whitespace-nowrap ${
-                              rateMode === "retail"
-                                ? "text-[#DC2626]"
-                                : "text-slate-500 font-semibold"
-                            }`}
+                            className={`py-2.5 px-2 text-right font-extrabold whitespace-nowrap ${rateMode === "retail"
+                              ? "text-[#DC2626]"
+                              : "text-slate-500 font-semibold"
+                              }`}
                           >
                             {fmtPrice(p.sellingPrice)}
                           </td>
                           <td
-                            className={`py-2.5 px-2 text-right whitespace-nowrap ${
-                              rateMode === "wholesale"
-                                ? "text-[#7C3AED] font-extrabold"
-                                : "text-purple-500 font-semibold"
-                            }`}
+                            className={`py-2.5 px-2 text-right whitespace-nowrap ${rateMode === "wholesale"
+                              ? "text-[#7C3AED] font-extrabold"
+                              : "text-purple-500 font-semibold"
+                              }`}
                           >
                             {fmtPrice(wsPrice)}
                           </td>
@@ -1240,11 +1232,10 @@ export function PosOrderCreator({
                                 addProductToCart(p);
                               }}
                               aria-label={`Add ${p.title}`}
-                              className={`inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-lg text-[11px] font-bold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                                inCartQty > 0
-                                  ? "bg-[#DC2626] text-white shadow-xs"
-                                  : "bg-red-50 hover:bg-[#DC2626] text-[#DC2626] hover:text-white border border-red-200"
-                              }`}
+                              className={`inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-lg text-[11px] font-bold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${inCartQty > 0
+                                ? "bg-[#DC2626] text-white shadow-xs"
+                                : "bg-red-50 hover:bg-[#DC2626] text-[#DC2626] hover:text-white border border-red-200"
+                                }`}
                             >
                               <Plus className="w-3 h-3" />
                               <span>{inCartQty > 0 ? inCartQty : "Add"}</span>
@@ -1267,11 +1258,10 @@ export function PosOrderCreator({
                   return (
                     <div
                       key={p._id}
-                      className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition ${
-                        inCartQty > 0
-                          ? "border-red-300 bg-red-50/25 shadow-xs"
-                          : "border-slate-200/80 bg-white hover:border-red-200 hover:shadow-sm"
-                      }`}
+                      className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition ${inCartQty > 0
+                        ? "border-red-300 bg-red-50/25 shadow-xs"
+                        : "border-slate-200/80 bg-white hover:border-red-200 hover:shadow-sm"
+                        }`}
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -1279,13 +1269,12 @@ export function PosOrderCreator({
                             {p.sku}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                              isOut
-                                ? "bg-red-100 text-red-700"
-                                : isLow
-                                  ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                  : "bg-emerald-50 text-emerald-700"
-                            }`}
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${isOut
+                              ? "bg-red-100 text-red-700"
+                              : isLow
+                                ? "bg-amber-50 text-amber-700 border border-amber-200"
+                                : "bg-emerald-50 text-emerald-700"
+                              }`}
                           >
                             {isOut ? "Out" : `${p.stock} left`}
                           </span>
@@ -1312,11 +1301,10 @@ export function PosOrderCreator({
                               Retail
                             </p>
                             <p
-                              className={`font-extrabold ${
-                                rateMode === "retail"
-                                  ? "text-[#DC2626]"
-                                  : "text-slate-600"
-                              }`}
+                              className={`font-extrabold ${rateMode === "retail"
+                                ? "text-[#DC2626]"
+                                : "text-slate-600"
+                                }`}
                             >
                               {fmtPrice(p.sellingPrice)}
                             </p>
@@ -1326,11 +1314,10 @@ export function PosOrderCreator({
                               Wholesale
                             </p>
                             <p
-                              className={`font-extrabold ${
-                                rateMode === "wholesale"
-                                  ? "text-[#7C3AED]"
-                                  : "text-purple-500"
-                              }`}
+                              className={`font-extrabold ${rateMode === "wholesale"
+                                ? "text-[#7C3AED]"
+                                : "text-purple-500"
+                                }`}
                             >
                               {fmtPrice(wsPrice)}
                             </p>
@@ -1399,11 +1386,10 @@ export function PosOrderCreator({
                   <span>Rate / বিক্রয় মূল্য ধরন</span>
                 </span>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                    rateMode === "retail"
-                      ? "bg-red-50 text-[#DC2626] border-red-200"
-                      : "bg-purple-50 text-[#7C3AED] border-purple-200"
-                  }`}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${rateMode === "retail"
+                    ? "bg-red-50 text-[#DC2626] border-red-200"
+                    : "bg-purple-50 text-[#7C3AED] border-purple-200"
+                    }`}
                 >
                   {rateMode === "retail"
                     ? "Retail (খুচরা)"
@@ -1415,11 +1401,10 @@ export function PosOrderCreator({
                 <button
                   type="button"
                   onClick={() => handleRateModeChange("retail")}
-                  className={`h-9 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                    rateMode === "retail"
-                      ? "bg-[#DC2626] text-white shadow-sm shadow-red-500/20"
-                      : "text-slate-600 hover:bg-slate-50"
-                  }`}
+                  className={`h-9 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${rateMode === "retail"
+                    ? "bg-[#DC2626] text-white shadow-sm shadow-red-500/20"
+                    : "text-slate-600 hover:bg-slate-50"
+                    }`}
                 >
                   <Store className="w-3.5 h-3.5" />
                   <span>Retail (খুচরা)</span>
@@ -1427,11 +1412,10 @@ export function PosOrderCreator({
                 <button
                   type="button"
                   onClick={() => handleRateModeChange("wholesale")}
-                  className={`h-9 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                    rateMode === "wholesale"
-                      ? "bg-[#7C3AED] text-white shadow-sm shadow-purple-500/20"
-                      : "text-slate-600 hover:bg-slate-50"
-                  }`}
+                  className={`h-9 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${rateMode === "wholesale"
+                    ? "bg-[#7C3AED] text-white shadow-sm shadow-purple-500/20"
+                    : "text-slate-600 hover:bg-slate-50"
+                    }`}
                 >
                   <Package className="w-3.5 h-3.5" />
                   <span>Wholesale (পাইকারি)</span>
@@ -1452,19 +1436,18 @@ export function PosOrderCreator({
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   onBlur={() => setPhoneTouched(true)}
                   placeholder="e.g. 017XXXXXXXX"
-                  className={`w-full h-10 pl-9 pr-3 rounded-xl border text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 transition ${
-                    phoneTouched &&
+                  className={`w-full h-10 pl-9 pr-3 rounded-xl border text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 transition ${phoneTouched &&
                     customerPhone.trim() &&
                     !isValidBdPhone(customerPhone)
-                      ? "border-amber-400 focus:border-amber-500 focus:ring-amber-500/10"
-                      : "border-slate-200 focus:border-red-400 focus:ring-red-500/10"
-                  }`}
+                    ? "border-amber-400 focus:border-amber-500 focus:ring-amber-500/10"
+                    : "border-slate-200 focus:border-red-400 focus:ring-red-500/10"
+                    }`}
                 />
               </div>
 
               {phoneTouched &&
-              customerPhone.trim() &&
-              !isValidBdPhone(customerPhone) ? (
+                customerPhone.trim() &&
+                !isValidBdPhone(customerPhone) ? (
                 <p className="text-[10px] text-amber-600 font-medium flex items-center gap-1">
                   <AlertCircle className="w-3 h-3" />
                   Expected 11-digit BD number (013–019XXXXXXXX)
@@ -1555,11 +1538,10 @@ export function PosOrderCreator({
                   <button
                     type="button"
                     onClick={() => setUseZoneCharge((v) => !v)}
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border transition cursor-pointer ${
-                      useZoneCharge
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        : "bg-slate-50 text-slate-600 border-slate-200 hover:border-red-200 hover:text-[#DC2626]"
-                    }`}
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border transition cursor-pointer ${useZoneCharge
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : "bg-slate-50 text-slate-600 border-slate-200 hover:border-red-200 hover:text-[#DC2626]"
+                      }`}
                   >
                     {useZoneCharge
                       ? `Using zone rate ${fmtPrice(detectedZone.deliveryCharge)}`
@@ -1612,11 +1594,10 @@ export function PosOrderCreator({
                         setDeliveryFeeOverride(null);
                         if (mode.key === "counter") setUseZoneCharge(false);
                       }}
-                      className={`py-2.5 px-2 rounded-xl border flex flex-col items-center justify-center gap-1 text-center transition cursor-pointer ${
-                        isActive
-                          ? "bg-[#DC2626] border-[#DC2626] text-white shadow-sm shadow-red-500/20"
-                          : "bg-white border-slate-200 text-slate-700 hover:border-red-200 hover:bg-red-50/40"
-                      }`}
+                      className={`py-2.5 px-2 rounded-xl border flex flex-col items-center justify-center gap-1 text-center transition cursor-pointer ${isActive
+                        ? "bg-[#DC2626] border-[#DC2626] text-white shadow-sm shadow-red-500/20"
+                        : "bg-white border-slate-200 text-slate-700 hover:border-red-200 hover:bg-red-50/40"
+                        }`}
                     >
                       <Icon className="w-4 h-4" />
                       <span className="text-[10px] font-bold leading-tight">
@@ -1639,11 +1620,10 @@ export function PosOrderCreator({
               </h3>
               <div className="flex items-center gap-1.5">
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                    rateMode === "retail"
-                      ? "bg-red-50 text-[#DC2626] border-red-200"
-                      : "bg-purple-50 text-[#7C3AED] border-purple-200"
-                  }`}
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${rateMode === "retail"
+                    ? "bg-red-50 text-[#DC2626] border-red-200"
+                    : "bg-purple-50 text-[#7C3AED] border-purple-200"
+                    }`}
                 >
                   {rateMode === "retail"
                     ? "Retail (খুচরা)"
@@ -1697,11 +1677,10 @@ export function PosOrderCreator({
                           <tr key={item.id} className="hover:bg-slate-50/70">
                             <td className="py-2 pl-2.5 pr-1.5 whitespace-nowrap">
                               <span
-                                className={`inline-block px-1.5 py-0.5 rounded border font-mono text-[9px] font-bold ${
-                                  item.isCustom
-                                    ? "bg-amber-50 text-amber-700 border-amber-200"
-                                    : "bg-blue-50/70 text-blue-700 border-blue-200"
-                                }`}
+                                className={`inline-block px-1.5 py-0.5 rounded border font-mono text-[9px] font-bold ${item.isCustom
+                                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                                  : "bg-blue-50/70 text-blue-700 border-blue-200"
+                                  }`}
                               >
                                 {item.isCustom ? "CUSTOM" : item.sku}
                               </span>
@@ -1889,13 +1868,12 @@ export function PosOrderCreator({
                       Payment Status
                     </p>
                     <span
-                      className={`inline-block px-2.5 py-0.5 rounded-md text-[10px] font-black tracking-wide uppercase ${
-                        paymentStatus === "PAID"
-                          ? "bg-emerald-500 text-white"
-                          : paymentStatus === "PARTIAL"
-                            ? "bg-amber-400 text-slate-900"
-                            : "bg-white text-[#DC2626]"
-                      }`}
+                      className={`inline-block px-2.5 py-0.5 rounded-md text-[10px] font-black tracking-wide uppercase ${paymentStatus === "PAID"
+                        ? "bg-emerald-500 text-white"
+                        : paymentStatus === "PARTIAL"
+                          ? "bg-amber-400 text-slate-900"
+                          : "bg-white text-[#DC2626]"
+                        }`}
                     >
                       {paymentStatus}
                     </span>
@@ -1998,11 +1976,10 @@ export function PosOrderCreator({
                 {/* 2-Column Exchange / Remaining Dues Cards */}
                 <div className="grid grid-cols-2 gap-2.5">
                   <div
-                    className={`rounded-xl border p-3 transition ${
-                      changeAmount > 0
-                        ? "border-emerald-400 bg-emerald-50/60 shadow-xs"
-                        : "border-slate-200 bg-white"
-                    }`}
+                    className={`rounded-xl border p-3 transition ${changeAmount > 0
+                      ? "border-emerald-400 bg-emerald-50/60 shadow-xs"
+                      : "border-slate-200 bg-white"
+                      }`}
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700">
@@ -2016,9 +1993,8 @@ export function PosOrderCreator({
                       ) : null}
                     </div>
                     <p
-                      className={`text-lg font-black tabular-nums mt-1 ${
-                        changeAmount > 0 ? "text-emerald-700" : "text-slate-400"
-                      }`}
+                      className={`text-lg font-black tabular-nums mt-1 ${changeAmount > 0 ? "text-emerald-700" : "text-slate-400"
+                        }`}
                     >
                       {fmtPrice(changeAmount)}
                     </p>
@@ -2030,24 +2006,21 @@ export function PosOrderCreator({
                   </div>
 
                   <div
-                    className={`rounded-xl border p-3 transition ${
-                      dueAmount > 0
-                        ? "border-amber-300 bg-amber-50/60"
-                        : "border-slate-200 bg-white"
-                    }`}
+                    className={`rounded-xl border p-3 transition ${dueAmount > 0
+                      ? "border-amber-300 bg-amber-50/60"
+                      : "border-slate-200 bg-white"
+                      }`}
                   >
                     <span
-                      className={`inline-flex items-center gap-1 text-[10px] font-bold ${
-                        dueAmount > 0 ? "text-amber-700" : "text-slate-500"
-                      }`}
+                      className={`inline-flex items-center gap-1 text-[10px] font-bold ${dueAmount > 0 ? "text-amber-700" : "text-slate-500"
+                        }`}
                     >
                       <ArrowUpRight className="w-3 h-3" />
                       Remaining Dues:
                     </span>
                     <p
-                      className={`text-lg font-black tabular-nums mt-1 ${
-                        dueAmount > 0 ? "text-amber-700" : "text-emerald-700"
-                      }`}
+                      className={`text-lg font-black tabular-nums mt-1 ${dueAmount > 0 ? "text-amber-700" : "text-emerald-700"
+                        }`}
                     >
                       {fmtPrice(dueAmount)}
                     </p>
@@ -2061,13 +2034,12 @@ export function PosOrderCreator({
 
                 {/* Summary Status Strip */}
                 <div
-                  className={`rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold ${
-                    dueAmount === 0
-                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                      : effectivePaidAmount > 0
-                        ? "bg-amber-50 border-amber-200 text-amber-800"
-                        : "bg-rose-50 border-rose-200 text-rose-800"
-                  }`}
+                  className={`rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold ${dueAmount === 0
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                    : effectivePaidAmount > 0
+                      ? "bg-amber-50 border-amber-200 text-amber-800"
+                      : "bg-rose-50 border-rose-200 text-rose-800"
+                    }`}
                 >
                   <span className="inline-flex items-center gap-1.5">
                     {dueAmount === 0 ? (
@@ -2111,11 +2083,10 @@ export function PosOrderCreator({
                             setPaidAmountInput("");
                           }
                         }}
-                        className={`h-9 px-2 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
-                          active
-                            ? "bg-[#0F172A] border-[#0F172A] text-white shadow-xs"
-                            : "bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-                        }`}
+                        className={`h-9 px-2 rounded-xl border text-[11px] font-bold transition cursor-pointer ${active
+                          ? "bg-[#0F172A] border-[#0F172A] text-white shadow-xs"
+                          : "bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                          }`}
                       >
                         {pm.label}
                       </button>
@@ -2220,10 +2191,7 @@ export function PosOrderCreator({
               <Plus className="w-4 h-4 text-[#DC2626]" />
               Add Custom Item / Service
             </DialogTitle>
-            <DialogDescription className="text-xs">
-              Add an unlisted spare part, fitting charge, or service fee to the
-              current sale cart.
-            </DialogDescription>
+
           </DialogHeader>
 
           <form onSubmit={handleAddCustomItem} className="space-y-3">
@@ -2242,7 +2210,7 @@ export function PosOrderCreator({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            {/* <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label className="text-xs font-bold text-slate-700">
                   Part No / SKU (Optional)
@@ -2271,12 +2239,12 @@ export function PosOrderCreator({
                   className="h-10 rounded-xl"
                 />
               </div>
-            </div>
+            </div> */}
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label className="text-xs font-bold text-slate-700">
-                  Selling Price (৳) <span className="text-[#DC2626]">*</span>
+                  Price (৳) <span className="text-[#DC2626]">*</span>
                 </label>
                 <Input
                   required
@@ -2293,18 +2261,17 @@ export function PosOrderCreator({
               </div>
               <div className="space-y-1">
                 <label className="text-xs font-bold text-slate-700">
-                  Buying Cost (৳)
+                  Quantity <span className="text-[#DC2626]">*</span>
                 </label>
                 <Input
+                  required
                   type="number"
-                  min={0}
-                  step="0.01"
-                  placeholder="0.00"
-                  value={customForm.buyingPrice}
+                  min={1}
+                  value={customForm.qty}
                   onChange={(e) =>
                     setCustomForm((f) => ({
                       ...f,
-                      buyingPrice: e.target.value,
+                      qty: e.target.value,
                     }))
                   }
                   className="h-10 rounded-xl"
@@ -2325,7 +2292,7 @@ export function PosOrderCreator({
                 type="submit"
                 className="rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold cursor-pointer"
               >
-                Add to Cart
+                Add to POS
               </Button>
             </DialogFooter>
           </form>
@@ -2400,7 +2367,7 @@ export function PosOrderCreator({
                     {fmtPrice(
                       (getEffectiveUnitPrice(inspectItem) -
                         inspectItem.buyingPrice) *
-                        inspectItem.qty
+                      inspectItem.qty
                     )}
                   </span>
                 </div>
