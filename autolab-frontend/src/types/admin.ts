@@ -13,10 +13,22 @@ export type AdminSectionKey =
   | "customers-website"
   | "customers-wholesale"
   | "customers-retail"
+  | "customers-dealer"
+  | "products"
+  | "categories"
+  | "subcategories"
+  | "childcategories"
+  | "brands"
+  | "barcode"
+  | "coupons"
+  | "reviews"
   | "stock"
+  | "stock-transfers"
+  | "suppliers"
   | "purchases"
-  | "employees"
-  | "branches";
+  | "zones"
+  | "branches"
+  | "employees";
 
 export type DateRangeKey = "today" | "7d" | "month" | "year" | "custom";
 
@@ -183,4 +195,250 @@ export interface DashboardOverviewResponse {
   branches: AdminBranch[];
   recentOrders: AdminOrder[];
   lowStockProducts: AdminProduct[];
+}
+
+export interface AdminCategoryRecord {
+  _id: string;
+  title: string;
+  slug: string;
+  level: 0 | 1 | 2;
+  parentId: string | null;
+  status: "ACTIVE" | "HIDDEN";
+}
+
+export interface AdminBrandRecord {
+  _id: string;
+  name: string;
+  slug: string;
+  origin: string;
+  productCount: number;
+  isActive: boolean;
+}
+
+export interface AdminCouponRecord {
+  _id: string;
+  code: string;
+  discountType: "PERCENT" | "FIXED";
+  discountValue: number;
+  minSpend: number;
+  usageLimit: number;
+  usedCount: number;
+  expiresAt: string;
+  isActive: boolean;
+}
+
+export interface AdminReviewRecord {
+  _id: string;
+  productTitle: string;
+  customerName: string;
+  rating: number;
+  comment: string;
+  status: "APPROVED" | "PENDING" | "HIDDEN";
+  createdAt: string;
+}
+
+export interface AdminStockTransferRecord {
+  _id: string;
+  transferNo: string;
+  productTitle: string;
+  fromBranch: string;
+  toBranch: string;
+  quantity: number;
+  status: "COMPLETED" | "PENDING";
+  createdAt: string;
+}
+
+export interface AdminSupplierRecord {
+  _id: string;
+  name: string;
+  companyName: string;
+  phone: string;
+  address: string;
+  dueBalance: number;
+  totalPurchased: number;
+  isActive: boolean;
+}
+
+export interface AdminZoneRecord {
+  _id: string;
+  name: string;
+  code: string;
+  districts: string;
+  deliveryCharge: number;
+  isActive: boolean;
+}
+
+
+export type DealerTier =
+  | "PLATINUM"
+  | "GOLD"
+  | "SILVER"
+  | "BRONZE"
+  | "STANDARD"
+  | (string & {});
+export type TierColor =
+  | "purple"
+  | "amber"
+  | "slate"
+  | "blue"
+  | "emerald"
+  | "rose";
+export type SettlementStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export interface ManagedDealerRecord {
+  _id: string;
+  name: string;
+  shopName: string;
+  phone: string;
+  email: string;
+  district: string;
+  zone: string;
+  salesOfficerId: string | null;
+  salesOfficerName: string;
+  salesOfficerPhone: string;
+  tier: DealerTier;
+  commissionPercent: number;
+  creditLimit: number;
+  dueBalance: number;
+  totalWholesale: number;
+  totalOrders: number;
+  status: "ACTIVE" | "INACTIVE";
+  createdAt: string;
+}
+
+export interface SalesOfficerWithDealers {
+  _id: string;
+  name: string;
+  role: string;
+  phone: string;
+  email: string;
+  assignedDealers: ManagedDealerRecord[];
+}
+
+export interface DealerSettlementRecord {
+  _id: string;
+  referenceNo: string;
+  dealerId: string;
+  dealerName: string;
+  submittedBy: string;
+  amount: number;
+  paymentMethod: "CASH" | "BANK" | "BKASH" | "NAGAD";
+  status: SettlementStatus;
+  approvedBy: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface DealerTierSetting {
+  tier: DealerTier;
+  label?: string;
+  color?: TierColor;
+  description?: string;
+  minMonthlySales: number;
+  commissionPercent: number;
+  defaultCreditLimit: number;
+  dealerCount?: number;
+}
+
+export interface ProductCommissionOverride {
+  productId: string;
+  wholesalePrice?: number;
+  useCustomCommission: boolean;
+  commissionPercent: number;
+  updatedAt: string;
+}
+
+export interface GeneralDealerPolicy {
+  defaultCreditLimit: number;
+  defaultCommissionPercent: number;
+  enableProductWiseCommission: boolean;
+  autoApproveDealerOrders: boolean;
+  termsAndNotice: string;
+}
+
+export interface DealerSettingsResponse {
+  tiers: Array<
+    DealerTierSetting & {
+      label: string;
+      color: TierColor;
+      description: string;
+      dealerCount: number;
+    }
+  >;
+  productOverrides: ProductCommissionOverride[];
+  customOverrideCount: number;
+  policy: GeneralDealerPolicy;
+}
+
+export interface DealershipOverviewResponse {
+  summary: {
+    totalDealers: number;
+    totalDue: number;
+    totalWholesale: number;
+    pendingSettlements: number;
+  };
+  dealers: ManagedDealerRecord[];
+  allDealers: ManagedDealerRecord[];
+  salesOfficers: SalesOfficerWithDealers[];
+  settlements: DealerSettlementRecord[];
+  tierSettings: DealerTierSetting[];
+  zones: string[];
+}
+
+export type DealerOrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "DELIVERED"
+  | "CANCELLED";
+
+export type SoCollectionStatus =
+  | "DIRECT"
+  | "NOT_COLLECTED"
+  | "COLLECTED"
+  | "SETTLED";
+
+export interface DealerOrderItem {
+  productId: string;
+  title: string;
+  sku: string;
+  qty: number;
+  unitPrice: number;
+  total: number;
+}
+
+export interface DealerOrderRecord {
+  _id: string;
+  orderNumber: string;
+  dealerId: string;
+  dealerName: string;
+  dealerShopName: string;
+  dealerZone: string;
+  dealerPhone: string;
+  salesOfficerId: string | null;
+  salesOfficerName: string;
+  salesOfficerPhone: string;
+  customerName: string;
+  customerPhone: string;
+  soCollectedCash: boolean;
+  soCollectionStatus: SoCollectionStatus;
+  items: DealerOrderItem[];
+  subtotal: number;
+  commissionPercent: number;
+  commissionAmount: number;
+  netPayable: number;
+  paidAmount: number;
+  dueAmount: number;
+  status: DealerOrderStatus;
+  note: string;
+  createdAt: string;
+}
+
+export interface DealerOrdersResponse {
+  summary: {
+    totalOrders: number;
+    pendingOrders: number;
+    totalCommission: number;
+    totalNetPayable: number;
+  };
+  orders: DealerOrderRecord[];
 }

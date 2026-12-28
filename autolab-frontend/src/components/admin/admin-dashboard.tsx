@@ -1,10 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowLeftRight,
+  Barcode,
   Bell,
   Box,
   Building2,
@@ -13,20 +16,28 @@ import {
   Clock,
   ExternalLink,
   FileText,
+  FolderTree,
   Globe,
+  Layers,
   LayoutGrid,
   LogOut,
+  MapPin,
   Menu,
+  MessageSquare,
   Package,
   RefreshCw,
   RotateCcw,
   Search,
   Settings,
+  Shield,
   ShoppingBag,
   ShoppingCart,
   Smartphone,
   Store,
+  Tag,
+  Ticket,
   TrendingUp,
+  Truck,
   UserCheck,
   Users,
   Wallet,
@@ -41,11 +52,15 @@ import {
 import { useRouter } from "next/navigation";
 import { SalesPurchaseChart } from "@/components/admin/sales-purchase-chart";
 import { AdminSectionViews } from "@/components/admin/admin-section-views";
+import { AdminCatalogViews } from "@/components/admin/admin-catalog-views";
+import { DealershipManagement } from "@/components/admin/dealership-management";
+import { DealerOrders } from "@/components/admin/dealer-orders";
+import { DealerSettings } from "@/components/admin/dealer-settings";
+import { CustomerManagement } from "@/components/admin/customer-management";
 import { adminApi, setStoredAdminToken } from "@/lib/admin-api";
 import { useStore } from "@/context/store-context";
 import type {
   AdminSectionKey,
-  DashboardOverviewResponse,
   DateRangeKey,
 } from "@/types/admin";
 
@@ -102,15 +117,42 @@ const SIDEBAR_GROUPS: Array<{ title: string; items: NavItem[] }> = [
         icon: Building2,
       },
       { key: "customers-retail", label: "Retail Customer", icon: UserCheck },
+      { key: "customers-dealer", label: "Dealer Customer", icon: Shield },
     ],
   },
   {
-    title: "INVENTORY & BRANCHES",
+    title: "PRODUCT MANAGEMENT",
     items: [
-      { key: "stock", label: "Stock Manage", icon: Box },
+      { key: "products", label: "All Products", icon: Package },
+      { key: "categories", label: "Category", icon: FolderTree },
+      { key: "subcategories", label: "Sub Category", icon: Layers },
+      { key: "childcategories", label: "Child Category", icon: FolderTree },
+      { key: "brands", label: "Brands", icon: Tag },
+      { key: "barcode", label: "Barcode", icon: Barcode },
+      { key: "coupons", label: "Coupons", icon: Ticket },
+      { key: "reviews", label: "Reviews", icon: MessageSquare },
+    ],
+  },
+  {
+    title: "STOCK MANAGEMENT",
+    items: [
+      { key: "stock", label: "Stock Management", icon: Box },
+      { key: "stock-transfers", label: "Stock Transfers", icon: ArrowLeftRight },
+    ],
+  },
+  {
+    title: "SUPPLIER MANAGEMENT",
+    items: [
+      { key: "suppliers", label: "Suppliers (মহাজন)", icon: Truck },
       { key: "purchases", label: "Purchases (ক্রয়)", icon: ShoppingBag },
+    ],
+  },
+  {
+    title: "BRANCH & ZONE MANAGEMENT",
+    items: [
+      { key: "zones", label: "Zones (জোন ব্যবস্থাপনা)", icon: MapPin },
+      { key: "branches", label: "Branches (শাখা)", icon: Store },
       { key: "employees", label: "Employees (কর্মচারী)", icon: Users },
-      { key: "branches", label: "Branches (শাখা সমূহ)", icon: Store },
     ],
   },
 ];
@@ -131,6 +173,7 @@ const formatMoney = (value: number) =>
 
 export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { logoutUser } = useStore();
   const [activeSection, setActiveSection] =
     useState<AdminSectionKey>("dashboard");
@@ -141,34 +184,22 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
   const [range, setRange] = useState<DateRangeKey>("month");
   const [globalSearch, setGlobalSearch] = useState("");
 
-  const [overview, setOverview] = useState<DashboardOverviewResponse | null>(
-    null
-  );
-  const [loading, setLoading] = useState(true);
-  const [apiError, setApiError] = useState<string | null>(null);
+  // TanStack Query for live Dashboard Overview fetching & caching
+  const overviewQuery = useQuery({
+    queryKey: ["admin", "overview", branchId, range],
+    queryFn: () => adminApi.getOverview({ branchId, range }),
+  });
 
-  const fetchOverview = useCallback(async () => {
-    setLoading(true);
-    setApiError(null);
-    try {
-      const data = await adminApi.getOverview({ branchId, range });
-      setOverview(data);
-    } catch (err) {
-      setApiError(
-        (err as Error).message ||
-          "Could not connect to Express backend (http://localhost:5000)"
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [branchId, range]);
+  const overview = overviewQuery.data ?? null;
+  const loading = overviewQuery.isPending || overviewQuery.isFetching;
+  const apiError = overviewQuery.error
+    ? (overviewQuery.error as Error).message ||
+      "Could not connect to Express backend (http://localhost:5000)"
+    : null;
 
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      void fetchOverview();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [fetchOverview]);
+  const fetchOverview = () => {
+    void queryClient.invalidateQueries({ queryKey: ["admin", "overview"] });
+  };
 
   const handleSelectSection = (key: AdminSectionKey) => {
     setActiveSection(key);
@@ -764,6 +795,56 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
                 </div>
               </section>
             </>
+          ) : activeSection === "dealer-orders" ? (
+            <DealerOrders onDataChanged={fetchOverview} />
+          ) : activeSection === "dealer-settings" ? (
+            <DealerSettings />
+          ) : activeSection === "customers-all" ||
+            activeSection === "customers-apps" ||
+            activeSection === "customers-website" ||
+            activeSection === "customers-wholesale" ||
+            activeSection === "customers-retail" ||
+            activeSection === "customers-dealer" ? (
+            <CustomerManagement
+              key={activeSection}
+              initialTab={
+                activeSection.replace("customers-", "") as
+                  | "all"
+                  | "apps"
+                  | "website"
+                  | "wholesale"
+                  | "retail"
+                  | "dealer"
+              }
+              onOpenPos={() => setActiveSection("pos")}
+              onDataChanged={fetchOverview}
+            />
+          ) : activeSection === "dealers" ||
+            activeSection === "dealer-ledger" ? (
+            <DealershipManagement
+              key={activeSection}
+              initialTab={
+                activeSection === "dealer-ledger" ? "settlements" : "dealers"
+              }
+            />
+          ) : activeSection === "products" ||
+            activeSection === "categories" ||
+            activeSection === "subcategories" ||
+            activeSection === "childcategories" ||
+            activeSection === "brands" ||
+            activeSection === "barcode" ||
+            activeSection === "coupons" ||
+            activeSection === "reviews" ||
+            activeSection === "stock-transfers" ||
+            activeSection === "suppliers" ||
+            activeSection === "zones" ? (
+            <AdminCatalogViews
+              section={activeSection}
+              branchId={branchId}
+              globalSearch={globalSearch}
+              branches={overview?.branches ?? []}
+              onDataChanged={fetchOverview}
+            />
           ) : (
             <AdminSectionViews
               section={activeSection}
