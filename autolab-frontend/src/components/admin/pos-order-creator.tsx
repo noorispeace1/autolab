@@ -47,6 +47,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { adminApi } from "@/lib/admin-api";
+import { PosItemDetailsSheet } from "@/components/admin/pos-item-details-sheet";
 import type {
   AdminBranch,
   AdminCustomer,
@@ -2299,92 +2300,27 @@ export function PosOrderCreator({
         </DialogContent>
       </Dialog>
 
-      {/* Cart Item Details Quick View Dialog */}
-      <Dialog
-        open={inspectItem !== null}
-        onOpenChange={(open) => {
-          if (!open) setInspectItem(null);
+      {/* Product Details / Pricing Override Slide-Over Sheet */}
+      <PosItemDetailsSheet
+        item={inspectItem}
+        rateMode={rateMode}
+        category={
+          inspectItem?.productId
+            ? products.find((p) => p._id === inspectItem.productId)?.category
+            : undefined
+        }
+        onClose={() => setInspectItem(null)}
+        onApplyPrice={(itemId, newUnitPrice) => {
+          setCart((prev) =>
+            prev.map((row) =>
+              row.id === itemId
+                ? { ...row, customUnitPrice: newUnitPrice }
+                : row
+            )
+          );
         }}
-      >
-        <DialogContent className="sm:max-w-sm rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-extrabold text-slate-900">
-              Item Pricing &amp; Margin Details
-            </DialogTitle>
-            <DialogDescription className="text-xs font-mono">
-              {inspectItem?.sku}
-            </DialogDescription>
-          </DialogHeader>
-          {inspectItem ? (
-            <div className="space-y-2.5 text-xs">
-              <p className="font-bold text-slate-900 uppercase">
-                {inspectItem.title}
-              </p>
-              <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <div>
-                  <span className="text-[10px] text-slate-400 block">
-                    Brand
-                  </span>
-                  <span className="font-bold">{inspectItem.brand}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 block">
-                    Available Stock
-                  </span>
-                  <span className="font-bold">
-                    {inspectItem.maxStock ?? "Unlimited"}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 block">
-                    Retail Rate
-                  </span>
-                  <span className="font-bold text-[#DC2626]">
-                    {fmtPrice(inspectItem.retailPrice)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 block">
-                    Wholesale Rate
-                  </span>
-                  <span className="font-bold text-[#7C3AED]">
-                    {fmtPrice(inspectItem.wholesalePrice)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 block">
-                    Buying Cost
-                  </span>
-                  <span className="font-bold">
-                    {fmtPrice(inspectItem.buyingPrice)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 block">
-                    Est. Line Profit
-                  </span>
-                  <span className="font-bold text-emerald-700">
-                    {fmtPrice(
-                      (getEffectiveUnitPrice(inspectItem) -
-                        inspectItem.buyingPrice) *
-                      inspectItem.qty
-                    )}
-                  </span>
-                </div>
-              </div>
-            </div>
-          ) : null}
-          <DialogFooter>
-            <Button
-              type="button"
-              onClick={() => setInspectItem(null)}
-              className="rounded-xl cursor-pointer"
-            >
-              Close
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        onResetPrice={(itemId) => resetPriceOverride(itemId)}
+      />
 
       {/* Receipt Preview Dialog */}
       <Dialog
