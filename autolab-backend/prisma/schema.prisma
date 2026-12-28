@@ -93,6 +93,7 @@ model Product {
   category          String        @default("Spare Parts")
   buyingPrice       Float
   sellingPrice      Float
+  wholesalePrice    Float         @default(0)
   stock             Int           @default(0)
   lowStockThreshold Int           @default(5)
   branchId          String
@@ -249,4 +250,123 @@ model Employee {
 
   @@index([branchId])
   @@map("employees")
+}
+
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+enum ReviewStatus {
+  APPROVED
+  PENDING
+  HIDDEN
+}
+
+enum TransferStatus {
+  COMPLETED
+  PENDING
+}
+
+model Category {
+  id          String     @id @default(cuid())
+  title       String
+  slug        String     @unique
+  level       Int        @default(0)
+  parentId    String?
+  status      String     @default("ACTIVE")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryTree")
+
+  @@index([level])
+  @@index([parentId])
+  @@map("categories")
+}
+
+model Brand {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  slug         String   @unique
+  origin       String   @default("International")
+  productCount Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("brands")
+}
+
+model Coupon {
+  id            String       @id @default(cuid())
+  code          String       @unique
+  discountType  DiscountType @default(PERCENT)
+  discountValue Float
+  minSpend      Float        @default(0)
+  usageLimit    Int          @default(100)
+  usedCount     Int          @default(0)
+  expiresAt     String
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@map("coupons")
+}
+
+model Review {
+  id           String       @id @default(cuid())
+  productTitle String
+  customerName String
+  rating       Int          @default(5)
+  comment      String
+  status       ReviewStatus @default(PENDING)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@map("reviews")
+}
+
+model StockTransfer {
+  id           String         @id @default(cuid())
+  transferNo   String         @unique
+  productTitle String
+  fromBranch   String
+  toBranch     String
+  quantity     Int
+  status       TransferStatus @default(COMPLETED)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@map("stock_transfers")
+}
+
+model Supplier {
+  id             String   @id @default(cuid())
+  name           String
+  companyName    String
+  phone          String
+  address        String   @default("")
+  dueBalance     Float    @default(0)
+  totalPurchased Float    @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("suppliers")
+}
+
+model Zone {
+  id             String   @id @default(cuid())
+  name           String
+  code           String   @unique
+  districts      String   @default("")
+  deliveryCharge Float    @default(120)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("zones")
 }
