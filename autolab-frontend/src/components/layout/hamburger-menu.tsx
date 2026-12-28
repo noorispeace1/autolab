@@ -105,9 +105,15 @@ export function HamburgerMenuDrawer({
       icon: Home,
     },
     {
+      href: "/admin",
+      label: lang === "bn" ? "অ্যাডমিন ড্যাশবোর্ড" : "Admin Dashboard",
+      icon: Layers,
+      badge: "ADMIN",
+    },
+    {
       href: "/#categories",
       label: lang === "bn" ? "সকল ক্যাটাগরি" : "Shop by Categories",
-      icon: Layers,
+      icon: Package,
     },
     {
       href: "/#flash-deals",

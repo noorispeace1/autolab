@@ -92,11 +92,11 @@ export function CatalogCtaAndFooter({ settings }: { settings: SiteSettings }) {
               <ul className="space-y-2.5 text-sm">
                 {[
                   { label: "Home", href: "/" },
+                  { label: "Admin Dashboard", href: "/admin" },
                   { label: "Sign In", href: "/auth/login" },
                   { label: "Create Account", href: "/auth/register" },
                   { label: "Shop by Categories", href: "/#categories" },
                   { label: "Flash Deals", href: "/#flash-deals" },
-                  { label: "Manufacturers", href: "/#manufacturers" },
                 ].map((link) => (
                   <li key={link.label}>
                     <Link
