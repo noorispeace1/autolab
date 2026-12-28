@@ -14,6 +14,8 @@ import type {
   AdminStockTransferRecord,
   AdminSupplierRecord,
   AdminZoneRecord,
+  CustomerReturnRecord,
+  CustomerReturnStatus,
   DashboardOverviewResponse,
   DateRangeKey,
   DealerOrderRecord,
@@ -27,8 +29,12 @@ import type {
   GeneralDealerPolicy,
   ManagedDealerRecord,
   ProductCommissionOverride,
+  RefundMethod,
+  ReturnsOverviewResponse,
   SettlementStatus,
   SoCollectionStatus,
+  StockAdjustmentType,
+  SupplierReturnRecord,
   TierColor,
 } from "@/types/admin";
 
@@ -581,5 +587,119 @@ export const adminApi = {
       method: "PUT",
       body: JSON.stringify(payload),
     });
+  },
+
+  // --- Order Returns & RMA / Supplier Purchase Returns & Stock Adjustments ---
+  getReturnsOverview(params: {
+    branchId?: string;
+    dateFilter?: string;
+    startDate?: string;
+    endDate?: string;
+    q?: string;
+  }) {
+    const qs = new URLSearchParams();
+    if (params.branchId && params.branchId !== "all") {
+      qs.set("branchId", params.branchId);
+    }
+    if (params.dateFilter && params.dateFilter !== "all") {
+      qs.set("dateFilter", params.dateFilter);
+    }
+    if (params.startDate) qs.set("startDate", params.startDate);
+    if (params.endDate) qs.set("endDate", params.endDate);
+    if (params.q) qs.set("q", params.q);
+    return request<ReturnsOverviewResponse>(
+      `/returns/overview${qs.toString() ? `?${qs.toString()}` : ""}`
+    );
+  },
+
+  createCustomerReturn(payload: {
+    orderId: string;
+    reasonCode?: string;
+    reason?: string;
+    refundMethod?: RefundMethod;
+    notes?: string;
+    restoreStock?: boolean;
+    returnAmount?: number;
+    items?: Array<{
+      productId: string;
+      returnQty: number;
+      restoreStock?: boolean;
+    }>;
+  }) {
+    return request<CustomerReturnRecord>("/returns/customer", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateCustomerReturn(
+    id: string,
+    payload: {
+      reasonCode?: string;
+      reason?: string;
+      status?: CustomerReturnStatus;
+      refundMethod?: RefundMethod;
+      returnAmount?: number;
+      notes?: string;
+    }
+  ) {
+    return request<CustomerReturnRecord>(`/returns/customer/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteCustomerReturn(id: string, revert = true) {
+    return request<{ deleted: boolean }>(
+      `/returns/customer/${encodeURIComponent(id)}?revert=${revert}`,
+      { method: "DELETE" }
+    );
+  },
+
+  createSupplierReturn(payload: {
+    type: StockAdjustmentType;
+    branchId?: string;
+    purchaseId?: string;
+    supplierName?: string;
+    supplierPhone?: string;
+    productId: string;
+    quantity: number;
+    unitCost?: number;
+    reasonCode?: string;
+    reason?: string;
+    notes?: string;
+    markPurchaseCancelled?: boolean;
+  }) {
+    return request<SupplierReturnRecord>("/returns/supplier", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateSupplierReturn(
+    id: string,
+    payload: {
+      supplierName?: string;
+      supplierPhone?: string;
+      reason?: string;
+      status?: SupplierReturnRecord["status"];
+      notes?: string;
+      unitCost?: number;
+    }
+  ) {
+    return request<SupplierReturnRecord>(
+      `/returns/supplier/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  deleteSupplierReturn(id: string, reverse = true) {
+    return request<{ deleted: boolean }>(
+      `/returns/supplier/${encodeURIComponent(id)}?reverse=${reverse}`,
+      { method: "DELETE" }
+    );
   },
 };

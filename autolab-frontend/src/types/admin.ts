@@ -442,3 +442,110 @@ export interface DealerOrdersResponse {
   };
   orders: DealerOrderRecord[];
 }
+
+export type CustomerReturnStatus =
+  | "RETURNED"
+  | "PARTIAL_RETURN"
+  | "PENDING"
+  | "REJECTED";
+
+export type RefundMethod =
+  | "CASH"
+  | "BANK"
+  | "BKASH"
+  | "NAGAD"
+  | "DUE_ADJUSTMENT";
+
+export type StockAdjustmentType =
+  | "SUPPLIER_RETURN"
+  | "DAMAGE"
+  | "STOCK_ADD"
+  | "STOCK_DEDUCT"
+  | "AUDIT_CORRECTION";
+
+export interface ReturnLineItem {
+  productId: string;
+  title: string;
+  sku?: string;
+  orderedQty: number;
+  returnQty: number;
+  unitPrice: number;
+  buyingPrice: number;
+  total: number;
+  restoreStock: boolean;
+}
+
+export interface CustomerReturnRecord {
+  _id: string;
+  returnNo: string;
+  orderId: string;
+  orderNumber: string;
+  branchId: string;
+  customerName: string;
+  customerPhone: string;
+  channel: string;
+  sourceLabel: string;
+  processedByName: string;
+  processedByRole: string;
+  processedByEmail: string;
+  orderCreatedBy: string;
+  reason: string;
+  reasonCode: string;
+  status: CustomerReturnStatus;
+  items: ReturnLineItem[];
+  returnedItemCount: number;
+  originalOrderAmount: number;
+  returnAmount: number;
+  refundMethod: RefundMethod;
+  stockRestored: boolean;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SupplierReturnRecord {
+  _id: string;
+  returnNo: string;
+  type: StockAdjustmentType;
+  branchId: string;
+  purchaseId?: string;
+  invoiceNo?: string;
+  supplierName: string;
+  supplierPhone: string;
+  productId: string;
+  productTitle: string;
+  productSku: string;
+  quantity: number;
+  stockDelta: number;
+  previousStock: number;
+  newStock: number;
+  unitCost: number;
+  totalValue: number;
+  reason: string;
+  processedByName: string;
+  processedByRole: string;
+  processedByEmail: string;
+  status: "COMPLETED" | "PENDING" | "CANCELLED";
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReturnsOverviewResponse {
+  counts: {
+    customerReturns: number;
+    supplierReturns: number;
+  };
+  customerKpis: {
+    totalReturnedOrders: number;
+    totalReturnValue: number;
+    todaysReturns: number;
+  };
+  supplierKpis: {
+    totalAdjustments: number;
+    totalAdjustmentValue: number;
+    todaysAdjustments: number;
+  };
+  customerReturns: CustomerReturnRecord[];
+  supplierReturns: SupplierReturnRecord[];
+}
