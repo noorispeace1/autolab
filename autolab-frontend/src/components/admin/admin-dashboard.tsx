@@ -57,6 +57,7 @@ import { DealershipManagement } from "@/components/admin/dealership-management";
 import { DealerOrders } from "@/components/admin/dealer-orders";
 import { DealerSettings } from "@/components/admin/dealer-settings";
 import { CustomerManagement } from "@/components/admin/customer-management";
+import { PosOrderCreator } from "@/components/admin/pos-order-creator";
 import { adminApi, setStoredAdminToken } from "@/lib/admin-api";
 import { useStore } from "@/context/store-context";
 import type {
@@ -795,6 +796,13 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
                 </div>
               </section>
             </>
+          ) : activeSection === "pos" ? (
+            <PosOrderCreator
+              branchId={branchId}
+              branches={overview?.branches ?? []}
+              onBack={() => setActiveSection("dashboard")}
+              onDataChanged={fetchOverview}
+            />
           ) : activeSection === "dealer-orders" ? (
             <DealerOrders onDataChanged={fetchOverview} />
           ) : activeSection === "dealer-settings" ? (
