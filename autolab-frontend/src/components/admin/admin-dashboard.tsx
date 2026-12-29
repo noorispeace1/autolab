@@ -63,6 +63,7 @@ import { QuotationsView } from "@/components/admin/quotations-view";
 import { OrderReturnsView } from "@/components/admin/order-returns-view";
 import { ProductsManagementView } from "@/components/admin/products-management-view";
 import { CategoriesManagementView } from "@/components/admin/categories-management-view";
+import { BrandsManagementView } from "@/components/admin/brands-management-view";
 import { adminApi, setStoredAdminToken } from "@/lib/admin-api";
 import { useStore } from "@/context/store-context";
 import type {
@@ -886,8 +887,9 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
               }
               onDataChanged={fetchOverview}
             />
-          ) : activeSection === "brands" ||
-            activeSection === "barcode" ||
+          ) : activeSection === "brands" ? (
+            <BrandsManagementView onDataChanged={fetchOverview} />
+          ) : activeSection === "barcode" ||
             activeSection === "coupons" ||
             activeSection === "reviews" ||
             activeSection === "stock-transfers" ||
