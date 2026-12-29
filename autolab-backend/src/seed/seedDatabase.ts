@@ -1,5 +1,6 @@
-import { EmployeeRole } from "@prisma/client";
+import { EmployeeRole, ZoneType } from "@prisma/client";
 import { prisma } from "../config/database";
+import { BANGLADESH_DIVISION_ZONES } from "../constants/bangladeshDivisions";
 import {
   INITIAL_BRANCHES,
   INITIAL_CUSTOMERS,
@@ -20,8 +21,44 @@ const ROLE_TO_PRISMA: Record<SeedEmployee["role"], EmployeeRole> = {
   "Store Keeper": EmployeeRole.STORE_KEEPER,
 };
 
+export async function seedBangladeshDivisions(): Promise<number> {
+  let count = 0;
+  for (const div of BANGLADESH_DIVISION_ZONES) {
+    await prisma.zone.upsert({
+      where: { code: div.code },
+      create: {
+        name: div.name,
+        bnName: div.bnName,
+        code: div.code,
+        districts: div.districts,
+        aliases: [...div.aliases],
+        deliveryCharge: div.deliveryCharge,
+        type: ZoneType.DIVISION,
+        isDefault: div.isDefault,
+        isActive: div.isActive,
+      },
+      update: {
+        name: div.name,
+        bnName: div.bnName,
+        districts: div.districts,
+        aliases: [...div.aliases],
+        type: ZoneType.DIVISION,
+        isDefault: div.isDefault,
+      },
+    });
+    count += 1;
+  }
+  return count;
+}
+
 export async function seedDatabaseIfEmpty(): Promise<void> {
   try {
+    // Always ensure the 8 official Bangladesh divisions exist (idempotent upsert)
+    const seededDivisions = await seedBangladeshDivisions();
+    console.log(
+      `[Seed] Synced ${seededDivisions} Bangladesh division zones in PostgreSQL.`
+    );
+
     const branchCount = await prisma.branch.count();
     if (branchCount > 0) return;
 

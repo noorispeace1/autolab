@@ -33,6 +33,7 @@ import {
   createSupplierHandler,
   createTransferHandler,
   createZoneHandler,
+  getBangladeshDivisionsHandler,
   getBrandsHandler,
   getCategoriesHandler,
   getCouponsHandler,
@@ -40,6 +41,7 @@ import {
   getSuppliersHandler,
   getTransfersHandler,
   getZonesHandler,
+  resolveZoneHandler,
   toggleCouponHandler,
   updateReviewStatusHandler,
 } from "../controllers/catalog.controller";
@@ -65,6 +67,16 @@ import {
   updateTierSettingsHandler,
   upsertTierSettingHandler,
 } from "../controllers/dealership.controller";
+
+import {
+  createCustomerReturnHandler,
+  createSupplierReturnHandler,
+  deleteCustomerReturnHandler,
+  deleteSupplierReturnHandler,
+  getReturnsOverviewHandler,
+  updateCustomerReturnHandler,
+  updateSupplierReturnHandler,
+} from "../controllers/returns.controller";
 
 export const apiRouter = Router();
 
@@ -122,6 +134,8 @@ apiRouter.get("/suppliers", getSuppliersHandler);
 apiRouter.post("/suppliers", createSupplierHandler);
 
 apiRouter.get("/zones", getZonesHandler);
+apiRouter.get("/zones/divisions", getBangladeshDivisionsHandler);
+apiRouter.get("/zones/resolve", resolveZoneHandler);
 apiRouter.post("/zones", createZoneHandler);
 
 // Dealership Management (Dealers, Settlements, SO Transfers, Tier Settings)
@@ -157,3 +171,12 @@ apiRouter.post(
   bulkProductOverrideHandler
 );
 apiRouter.put("/dealership/settings/policy", updateGeneralPolicyHandler);
+
+// Order Returns & RMA / Supplier Returns & Stock Adjustments
+apiRouter.get("/returns/overview", getReturnsOverviewHandler);
+apiRouter.post("/returns/customer", createCustomerReturnHandler);
+apiRouter.patch("/returns/customer/:id", updateCustomerReturnHandler);
+apiRouter.delete("/returns/customer/:id", deleteCustomerReturnHandler);
+apiRouter.post("/returns/supplier", createSupplierReturnHandler);
+apiRouter.patch("/returns/supplier/:id", updateSupplierReturnHandler);
+apiRouter.delete("/returns/supplier/:id", deleteSupplierReturnHandler);

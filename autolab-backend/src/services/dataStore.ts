@@ -550,8 +550,304 @@ export async function updateOrderStatus(
   }
   const idx = mem.orders.findIndex((o) => o._id === orderId);
   if (idx === -1) return null;
-  mem.orders[idx] = { ...mem.orders[idx], status };
+  const existing = mem.orders[idx];
+  const wasActive =
+    existing.status !== "RETURNED" && existing.status !== "CANCELLED";
+  const isRestockStatus = status === "RETURNED" || status === "CANCELLED";
+  if (wasActive && isRestockStatus) {
+    for (const item of existing.items) {
+      if (!item.productId) continue;
+      const pIdx = mem.products.findIndex((p) => p._id === item.productId);
+      if (pIdx !== -1) {
+        mem.products[pIdx] = {
+          ...mem.products[pIdx],
+          stock: mem.products[pIdx].stock + item.qty,
+        };
+      }
+    }
+  }
+  mem.orders[idx] = { ...existing, status };
   return mem.orders[idx];
+}
+
+export async function findOrderByIdOrNumber(
+  idOrNumber: string
+): Promise<SeedOrder | null> {
+  const normalized = idOrNumber.trim();
+  if (!normalized) return null;
+  if (isDatabaseConnected()) {
+    const row = await prisma.order.findFirst({
+      where: {
+        OR: [{ id: normalized }, { orderNumber: normalized }],
+      },
+      include: { items: true },
+    });
+    if (!row) return null;
+    return {
+      _id: row.id,
+      orderNumber: row.orderNumber,
+      branchId: row.branchId,
+      customerName: row.customerName,
+      customerPhone: row.customerPhone,
+      channel: row.channel,
+      paymentMethod: row.paymentMethod,
+      items: row.items.map((item) => ({
+        productId: item.productId || "",
+        title: item.title,
+        qty: item.qty,
+        unitPrice: toNum(item.unitPrice),
+        buyingPrice: toNum(item.buyingPrice),
+        total: toNum(item.total),
+      })),
+      subtotal: toNum(row.subtotal),
+      discount: toNum(row.discount),
+      totalAmount: toNum(row.totalAmount),
+      paidAmount: toNum(row.paidAmount),
+      dueAmount: toNum(row.dueAmount),
+      profit: toNum(row.profit),
+      status: row.status,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+  return (
+    mem.orders.find(
+      (o) =>
+        o._id === normalized ||
+        o.orderNumber.toLowerCase() === normalized.toLowerCase()
+    ) ?? null
+  );
+}
+
+export async function getOrderNotes(orderId: string): Promise<string> {
+  if (isDatabaseConnected()) {
+    const row = await prisma.order.findUnique({
+      where: { id: orderId },
+      select: { notes: true },
+    });
+    return row?.notes ?? "";
+  }
+  return "";
+}
+
+export async function listReturnedOrdersRaw(): Promise<
+  Array<SeedOrder & { notes: string }>
+> {
+  if (isDatabaseConnected()) {
+    const rows = await prisma.order.findMany({
+      where: { status: "RETURNED" },
+      include: { items: true },
+      orderBy: { updatedAt: "desc" },
+    });
+    return rows.map((r) => ({
+      _id: r.id,
+      orderNumber: r.orderNumber,
+      branchId: r.branchId,
+      customerName: r.customerName,
+      customerPhone: r.customerPhone,
+      channel: r.channel,
+      paymentMethod: r.paymentMethod,
+      items: r.items.map((item) => ({
+        productId: item.productId || "",
+        title: item.title,
+        qty: item.qty,
+        unitPrice: toNum(item.unitPrice),
+        buyingPrice: toNum(item.buyingPrice),
+        total: toNum(item.total),
+      })),
+      subtotal: toNum(r.subtotal),
+      discount: toNum(r.discount),
+      totalAmount: toNum(r.totalAmount),
+      paidAmount: toNum(r.paidAmount),
+      dueAmount: toNum(r.dueAmount),
+      profit: toNum(r.profit),
+      status: r.status,
+      notes: r.notes || "",
+      createdAt: r.createdAt.toISOString(),
+    }));
+  }
+  return mem.orders
+    .filter((o) => o.status === "RETURNED")
+    .map((o) => ({ ...o, notes: "" }));
+}
+
+export async function syncOrderReturnState(
+  orderId: string,
+  patch: {
+    status?: SeedOrder["status"];
+    dueAmount?: number;
+    paidAmount?: number;
+    profit?: number;
+    notes?: string;
+  }
+): Promise<SeedOrder | null> {
+  if (isDatabaseConnected()) {
+    const updated = await prisma.order.update({
+      where: { id: orderId },
+      data: {
+        ...(patch.status !== undefined ? { status: patch.status } : {}),
+        ...(patch.dueAmount !== undefined ? { dueAmount: patch.dueAmount } : {}),
+        ...(patch.paidAmount !== undefined ? { paidAmount: patch.paidAmount } : {}),
+        ...(patch.profit !== undefined ? { profit: patch.profit } : {}),
+        ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
+      },
+      include: { items: true },
+    });
+    return {
+      _id: updated.id,
+      orderNumber: updated.orderNumber,
+      branchId: updated.branchId,
+      customerName: updated.customerName,
+      customerPhone: updated.customerPhone,
+      channel: updated.channel,
+      paymentMethod: updated.paymentMethod,
+      items: updated.items.map((item) => ({
+        productId: item.productId || "",
+        title: item.title,
+        qty: item.qty,
+        unitPrice: toNum(item.unitPrice),
+        buyingPrice: toNum(item.buyingPrice),
+        total: toNum(item.total),
+      })),
+      subtotal: toNum(updated.subtotal),
+      discount: toNum(updated.discount),
+      totalAmount: toNum(updated.totalAmount),
+      paidAmount: toNum(updated.paidAmount),
+      dueAmount: toNum(updated.dueAmount),
+      profit: toNum(updated.profit),
+      status: updated.status,
+      createdAt: updated.createdAt.toISOString(),
+    };
+  }
+  const idx = mem.orders.findIndex((o) => o._id === orderId);
+  if (idx === -1) return null;
+  mem.orders[idx] = {
+    ...mem.orders[idx],
+    ...(patch.status !== undefined ? { status: patch.status } : {}),
+    ...(patch.dueAmount !== undefined ? { dueAmount: patch.dueAmount } : {}),
+    ...(patch.paidAmount !== undefined ? { paidAmount: patch.paidAmount } : {}),
+    ...(patch.profit !== undefined ? { profit: patch.profit } : {}),
+  };
+  return mem.orders[idx];
+}
+
+export async function adjustProductStockDelta(
+  productId: string,
+  delta: number,
+  options?: {
+    type?: StockMovementType;
+    referenceType?: string;
+    referenceId?: string;
+    note?: string;
+    branchId?: string;
+    allowNegative?: boolean;
+  }
+): Promise<{
+  productId: string;
+  title: string;
+  sku: string;
+  branchId: string;
+  buyingPrice: number;
+  previousStock: number;
+  newStock: number;
+} | null> {
+  const safeDelta = Math.trunc(delta);
+  if (isDatabaseConnected()) {
+    const result = await prisma.$transaction(async (tx) => {
+      const existing = await tx.product.findUnique({ where: { id: productId } });
+      if (!existing) return null;
+      const candidate = existing.stock + safeDelta;
+      if (!options?.allowNegative && candidate < 0) {
+        throw new Error(
+          `Insufficient stock for ${existing.title}. Available: ${existing.stock}, requested deduction: ${Math.abs(safeDelta)}`
+        );
+      }
+      const newStock = Math.max(0, candidate);
+      await tx.product.update({
+        where: { id: existing.id },
+        data: { stock: newStock },
+      });
+      if (newStock !== existing.stock) {
+        await tx.stockMovement.create({
+          data: {
+            productId: existing.id,
+            branchId: options?.branchId || existing.branchId,
+            type: options?.type ?? StockMovementType.ADJUSTMENT,
+            quantity: newStock - existing.stock,
+            previousStock: existing.stock,
+            newStock,
+            referenceType: options?.referenceType || "RETURN",
+            referenceId: options?.referenceId || null,
+            note: options?.note || "Stock adjustment via Returns & RMA",
+          },
+        });
+      }
+      return {
+        productId: existing.id,
+        title: existing.title,
+        sku: existing.sku,
+        branchId: existing.branchId,
+        buyingPrice: toNum(existing.buyingPrice),
+        previousStock: existing.stock,
+        newStock,
+      };
+    });
+    return result;
+  }
+
+  const idx = mem.products.findIndex((p) => p._id === productId);
+  if (idx === -1) return null;
+  const existing = mem.products[idx];
+  const candidate = existing.stock + safeDelta;
+  if (!options?.allowNegative && candidate < 0) {
+    throw new Error(
+      `Insufficient stock for ${existing.title}. Available: ${existing.stock}, requested deduction: ${Math.abs(safeDelta)}`
+    );
+  }
+  const newStock = Math.max(0, candidate);
+  mem.products[idx] = { ...existing, stock: newStock };
+  return {
+    productId: existing._id,
+    title: existing.title,
+    sku: existing.sku,
+    branchId: existing.branchId,
+    buyingPrice: existing.buyingPrice,
+    previousStock: existing.stock,
+    newStock,
+  };
+}
+
+export async function updatePurchaseStatusInStore(
+  purchaseId: string,
+  status: SeedPurchase["status"]
+): Promise<SeedPurchase | null> {
+  if (isDatabaseConnected()) {
+    const existing = await prisma.purchase.findUnique({ where: { id: purchaseId } });
+    if (!existing) return null;
+    const updated = await prisma.purchase.update({
+      where: { id: purchaseId },
+      data: { status },
+    });
+    return {
+      _id: updated.id,
+      invoiceNo: updated.invoiceNo,
+      branchId: updated.branchId,
+      supplierName: updated.supplierName,
+      supplierPhone: updated.supplierPhone,
+      productId: updated.productId || undefined,
+      productTitle: updated.productTitle,
+      quantity: updated.quantity,
+      unitCost: toNum(updated.unitCost),
+      totalAmount: toNum(updated.totalAmount),
+      paidAmount: toNum(updated.paidAmount),
+      dueAmount: toNum(updated.dueAmount),
+      status: updated.status,
+      createdAt: updated.createdAt.toISOString(),
+    };
+  }
+  const idx = mem.purchases.findIndex((p) => p._id === purchaseId);
+  if (idx === -1) return null;
+  mem.purchases[idx] = { ...mem.purchases[idx], status };
+  return mem.purchases[idx];
 }
 
 export async function listPurchases(branchId?: string): Promise<SeedPurchase[]> {
@@ -936,12 +1232,17 @@ export async function recordCustomerPayment(id: string, amount: number) {
   if (isDatabaseConnected()) {
     const existing = await prisma.customer.findUnique({ where: { id } });
     if (!existing) return null;
-    const nextDue = Math.max(0, existing.dueAmount - pay);
+    const nextDue = Math.max(0, Math.round((toNum(existing.dueAmount) - pay) * 100) / 100);
     const updated = await prisma.customer.update({
       where: { id },
       data: { dueAmount: nextDue },
     });
-    return { ...updated, _id: updated.id };
+    return {
+      ...updated,
+      _id: updated.id,
+      totalSpent: toNum(updated.totalSpent),
+      dueAmount: toNum(updated.dueAmount),
+    };
   }
   const idx = mem.customers.findIndex((c) => c._id === id);
   if (idx === -1) return null;

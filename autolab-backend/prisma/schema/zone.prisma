@@ -1,0 +1,31 @@
+// ============================================================================
+// Logistics / Regional Domain — Bangladesh Divisions & Custom Delivery Zones
+// - `type = DIVISION` stores the 8 official Bangladesh administrative divisions.
+// - `type = CUSTOM` stores operator-created delivery hubs / sub-regions.
+// - Monetary fields use Decimal(12, 2) to match all schema conventions.
+// - `aliases` holds alternate English spellings & Bangla tokens for matching.
+// ============================================================================
+
+enum ZoneType {
+  DIVISION
+  CUSTOM
+}
+
+model Zone {
+  id             String   @id @default(cuid())
+  name           String
+  bnName         String   @default("")
+  code           String   @unique
+  districts      String   @default("")
+  aliases        String[] @default([])
+  deliveryCharge Decimal  @default(120) @db.Decimal(12, 2)
+  type           ZoneType @default(CUSTOM)
+  isDefault      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([type, isActive])
+  @@index([isDefault])
+  @@map("zones")
+}

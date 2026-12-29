@@ -1,5 +1,16 @@
+import { ZoneType as PrismaZoneType, type Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { isDatabaseConnected, prisma } from "../config/database";
+import {
+  BANGLADESH_DIVISION_ZONES,
+  resolveZoneFromAddress,
+  type ZoneType,
+} from "../constants/bangladeshDivisions";
+
+function toDecimalNum(value: Prisma.Decimal | number | null | undefined): number {
+  if (value === null || value === undefined) return 0;
+  return typeof value === "number" ? value : Number(value);
+}
 
 export interface CategoryRecord {
   _id: string;
@@ -66,9 +77,12 @@ export interface SupplierRecord {
 export interface ZoneRecord {
   _id: string;
   name: string;
+  bnName?: string;
   code: string;
   districts: string;
   deliveryCharge: number;
+  type?: ZoneType;
+  isDefault?: boolean;
   isActive: boolean;
 }
 
@@ -112,11 +126,17 @@ const mem = {
     { _id: "sup-2", name: "Rafiqul Islam", companyName: "Bajaj Spare Imports", phone: "01812345678", address: "Bangshal, Dhaka", dueBalance: 0, totalPurchased: 810000, isActive: true },
     { _id: "sup-3", name: "Shafiqul Alam", companyName: "Lumina Care Distributors", phone: "01999887755", address: "R.N Road, Jashore", dueBalance: 14500, totalPurchased: 225000, isActive: true },
   ] as SupplierRecord[],
-  zones: [
-    { _id: "zn-1", name: "Khulna Division Zone", code: "ZN-KHL", districts: "Jashore, Khulna, Kushtia, Satkhira", deliveryCharge: 80, isActive: true },
-    { _id: "zn-2", name: "Dhaka Metro Zone", code: "ZN-DHK", districts: "Dhaka, Gazipur, Narayanganj", deliveryCharge: 60, isActive: true },
-    { _id: "zn-3", name: "Rajshahi & North Zone", code: "ZN-RAJ", districts: "Rajshahi, Pabna, Bogura, Rangpur", deliveryCharge: 120, isActive: true },
-  ] as ZoneRecord[],
+  zones: BANGLADESH_DIVISION_ZONES.map((d) => ({
+    _id: d._id,
+    name: d.name,
+    bnName: d.bnName,
+    code: d.code,
+    districts: d.districts,
+    deliveryCharge: d.deliveryCharge,
+    type: d.type,
+    isDefault: d.isDefault,
+    isActive: d.isActive,
+  })) as ZoneRecord[],
 };
 
 function toSlug(text: string): string {
@@ -127,22 +147,31 @@ function toSlug(text: string): string {
     .replace(/^-|-$/g, "");
 }
 
-// --- Categories ---
+// Helper to check if a Prisma error is a missing table / unmigrated schema issue
+function isMissingTableOrClientError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = (err as { code?: string }).code;
+  const message = String((err as { message?: string }).message || "");
+  return (
+    code === "P2021" ||
+    code === "P2022" ||
+    message.includes("does not exist in the current database") ||
+    message.includes("Cannot read properties of undefined")
+  );
+}
+
+let warnedMissingZonesTable = false;
+
+function warnZonesFallback(err: unknown) {
+  if (warnedMissingZonesTable) return;
+  warnedMissingZonesTable = true;
+  console.warn(
+    `[Zones] Falling back to static Bangladesh divisions (${(err as Error)?.message || "table unavailable"}). Run "npx prisma migrate deploy && npm run seed" and restart the server to persist zones in PostgreSQL.`
+  );
+}
+
+// --- Categories (not yet in multi-file Prisma schema; served from memory store) ---
 export async function listCategories(level?: number): Promise<CategoryRecord[]> {
-  if (isDatabaseConnected()) {
-    const rows = await prisma.category.findMany({
-      where: typeof level === "number" ? { level } : undefined,
-      orderBy: { createdAt: "desc" },
-    });
-    return rows.map((r) => ({
-      _id: r.id,
-      title: r.title,
-      slug: r.slug,
-      level: (r.level as 0 | 1 | 2),
-      parentId: r.parentId,
-      status: (r.status === "HIDDEN" ? "HIDDEN" : "ACTIVE"),
-    }));
-  }
   return mem.categories.filter((c) => typeof level !== "number" || c.level === level);
 }
 
@@ -152,25 +181,6 @@ export async function createCategory(input: {
   parentId?: string | null;
 }): Promise<CategoryRecord> {
   const slug = `${toSlug(input.title)}-${Math.floor(100 + Math.random() * 899)}`;
-  if (isDatabaseConnected()) {
-    const row = await prisma.category.create({
-      data: {
-        title: input.title.trim().toUpperCase(),
-        slug,
-        level: input.level,
-        parentId: input.parentId || null,
-        status: "ACTIVE",
-      },
-    });
-    return {
-      _id: row.id,
-      title: row.title,
-      slug: row.slug,
-      level: row.level as 0 | 1 | 2,
-      parentId: row.parentId,
-      status: "ACTIVE",
-    };
-  }
   const item: CategoryRecord = {
     _id: `cat-${randomUUID().slice(0, 8)}`,
     title: input.title.trim().toUpperCase(),
@@ -183,37 +193,14 @@ export async function createCategory(input: {
   return item;
 }
 
-// --- Brands ---
+// --- Brands (not yet in multi-file Prisma schema; served from memory store) ---
 export async function listBrands(): Promise<BrandRecord[]> {
-  if (isDatabaseConnected()) {
-    const rows = await prisma.brand.findMany({ orderBy: { createdAt: "desc" } });
-    return rows.map((r) => ({
-      _id: r.id,
-      name: r.name,
-      slug: r.slug,
-      origin: r.origin,
-      productCount: r.productCount,
-      isActive: r.isActive,
-    }));
-  }
   return mem.brands;
 }
 
 export async function createBrand(input: { name: string; origin?: string }): Promise<BrandRecord> {
   const cleanName = input.name.trim().toUpperCase();
   const slug = toSlug(cleanName);
-  if (isDatabaseConnected()) {
-    const row = await prisma.brand.create({
-      data: {
-        name: cleanName,
-        slug,
-        origin: input.origin?.trim() || "International",
-        productCount: 0,
-        isActive: true,
-      },
-    });
-    return { ...row, _id: row.id };
-  }
   const item: BrandRecord = {
     _id: `brd-${randomUUID().slice(0, 8)}`,
     name: cleanName,
@@ -226,12 +213,8 @@ export async function createBrand(input: { name: string; origin?: string }): Pro
   return item;
 }
 
-// --- Coupons ---
+// --- Coupons (not yet in multi-file Prisma schema; served from memory store) ---
 export async function listCoupons(): Promise<CouponRecord[]> {
-  if (isDatabaseConnected()) {
-    const rows = await prisma.coupon.findMany({ orderBy: { createdAt: "desc" } });
-    return rows.map((r) => ({ ...r, _id: r.id }));
-  }
   return mem.coupons;
 }
 
@@ -247,21 +230,6 @@ export async function createCoupon(input: {
   const expiresAt =
     input.expiresAt ||
     new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-  if (isDatabaseConnected()) {
-    const row = await prisma.coupon.create({
-      data: {
-        code,
-        discountType: input.discountType,
-        discountValue: input.discountValue,
-        minSpend: input.minSpend ?? 0,
-        usageLimit: input.usageLimit ?? 100,
-        usedCount: 0,
-        expiresAt,
-        isActive: true,
-      },
-    });
-    return { ...row, _id: row.id };
-  }
   const item: CouponRecord = {
     _id: `cpn-${randomUUID().slice(0, 8)}`,
     code,
@@ -278,31 +246,14 @@ export async function createCoupon(input: {
 }
 
 export async function toggleCoupon(id: string): Promise<CouponRecord | null> {
-  if (isDatabaseConnected()) {
-    const existing = await prisma.coupon.findUnique({ where: { id } });
-    if (!existing) return null;
-    const updated = await prisma.coupon.update({
-      where: { id },
-      data: { isActive: !existing.isActive },
-    });
-    return { ...updated, _id: updated.id };
-  }
   const idx = mem.coupons.findIndex((c) => c._id === id);
   if (idx === -1) return null;
   mem.coupons[idx] = { ...mem.coupons[idx], isActive: !mem.coupons[idx].isActive };
   return mem.coupons[idx];
 }
 
-// --- Reviews ---
+// --- Reviews (not yet in multi-file Prisma schema; served from memory store) ---
 export async function listReviews(): Promise<ReviewRecord[]> {
-  if (isDatabaseConnected()) {
-    const rows = await prisma.review.findMany({ orderBy: { createdAt: "desc" } });
-    return rows.map((r) => ({
-      ...r,
-      _id: r.id,
-      createdAt: r.createdAt.toISOString(),
-    }));
-  }
   return mem.reviews;
 }
 
@@ -310,35 +261,14 @@ export async function updateReviewStatus(
   id: string,
   status: ReviewRecord["status"]
 ): Promise<ReviewRecord | null> {
-  if (isDatabaseConnected()) {
-    const updated = await prisma.review.update({
-      where: { id },
-      data: { status },
-    });
-    return {
-      ...updated,
-      _id: updated.id,
-      createdAt: updated.createdAt.toISOString(),
-    };
-  }
   const idx = mem.reviews.findIndex((r) => r._id === id);
   if (idx === -1) return null;
   mem.reviews[idx] = { ...mem.reviews[idx], status };
   return mem.reviews[idx];
 }
 
-// --- Stock Transfers ---
+// --- Stock Transfers (not yet in multi-file Prisma schema; served from memory store) ---
 export async function listTransfers(): Promise<StockTransferRecord[]> {
-  if (isDatabaseConnected()) {
-    const rows = await prisma.stockTransfer.findMany({
-      orderBy: { createdAt: "desc" },
-    });
-    return rows.map((r) => ({
-      ...r,
-      _id: r.id,
-      createdAt: r.createdAt.toISOString(),
-    }));
-  }
   return mem.transfers;
 }
 
@@ -349,23 +279,6 @@ export async function createTransfer(input: {
   quantity: number;
 }): Promise<StockTransferRecord> {
   const transferNo = `TRF-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 899)}`;
-  if (isDatabaseConnected()) {
-    const row = await prisma.stockTransfer.create({
-      data: {
-        transferNo,
-        productTitle: input.productTitle,
-        fromBranch: input.fromBranch,
-        toBranch: input.toBranch,
-        quantity: Math.max(1, input.quantity),
-        status: "COMPLETED",
-      },
-    });
-    return {
-      ...row,
-      _id: row.id,
-      createdAt: row.createdAt.toISOString(),
-    };
-  }
   const item: StockTransferRecord = {
     _id: `trf-${randomUUID().slice(0, 8)}`,
     transferNo,
@@ -380,11 +293,37 @@ export async function createTransfer(input: {
   return item;
 }
 
-// --- Suppliers ---
+// --- Suppliers (backed by Prisma `Supplier` + computed `totalPurchased` from `Purchase`) ---
 export async function listSuppliers(): Promise<SupplierRecord[]> {
   if (isDatabaseConnected()) {
-    const rows = await prisma.supplier.findMany({ orderBy: { createdAt: "desc" } });
-    return rows.map((r) => ({ ...r, _id: r.id }));
+    try {
+      const [rows, purchaseTotals] = await Promise.all([
+        prisma.supplier.findMany({ orderBy: { createdAt: "desc" } }),
+        prisma.purchase.groupBy({
+          by: ["supplierId"],
+          where: { supplierId: { not: null }, status: { not: "CANCELLED" } },
+          _sum: { totalAmount: true },
+        }),
+      ]);
+      const totalsBySupplier = new Map<string, number>();
+      for (const agg of purchaseTotals) {
+        if (agg.supplierId) {
+          totalsBySupplier.set(agg.supplierId, toDecimalNum(agg._sum.totalAmount));
+        }
+      }
+      return rows.map((r) => ({
+        _id: r.id,
+        name: r.name,
+        companyName: r.companyName,
+        phone: r.phone,
+        address: r.address,
+        dueBalance: toDecimalNum(r.dueBalance),
+        totalPurchased: totalsBySupplier.get(r.id) ?? 0,
+        isActive: r.isActive,
+      }));
+    } catch (err) {
+      if (!isMissingTableOrClientError(err)) throw err;
+    }
   }
   return mem.suppliers;
 }
@@ -396,18 +335,30 @@ export async function createSupplier(input: {
   address?: string;
 }): Promise<SupplierRecord> {
   if (isDatabaseConnected()) {
-    const row = await prisma.supplier.create({
-      data: {
-        name: input.name,
-        companyName: input.companyName,
-        phone: input.phone,
-        address: input.address || "",
-        dueBalance: 0,
+    try {
+      const row = await prisma.supplier.create({
+        data: {
+          name: input.name,
+          companyName: input.companyName,
+          phone: input.phone,
+          address: input.address || "",
+          dueBalance: 0,
+          isActive: true,
+        },
+      });
+      return {
+        _id: row.id,
+        name: row.name,
+        companyName: row.companyName,
+        phone: row.phone,
+        address: row.address,
+        dueBalance: toDecimalNum(row.dueBalance),
         totalPurchased: 0,
-        isActive: true,
-      },
-    });
-    return { ...row, _id: row.id };
+        isActive: row.isActive,
+      };
+    } catch (err) {
+      if (!isMissingTableOrClientError(err)) throw err;
+    }
   }
   const item: SupplierRecord = {
     _id: `sup-${randomUUID().slice(0, 8)}`,
@@ -423,41 +374,194 @@ export async function createSupplier(input: {
   return item;
 }
 
-// --- Zones ---
-export async function listZones(): Promise<ZoneRecord[]> {
+// --- Zones (8 Bangladesh Divisions + Custom Zones backed by Prisma with safe fallback) ---
+function mapPrismaZone(row: {
+  id: string;
+  name: string;
+  bnName: string;
+  code: string;
+  districts: string;
+  deliveryCharge: Prisma.Decimal;
+  type: PrismaZoneType;
+  isDefault: boolean;
+  isActive: boolean;
+}): ZoneRecord {
+  return {
+    _id: row.id,
+    name: row.name,
+    bnName: row.bnName || undefined,
+    code: row.code,
+    districts: row.districts,
+    deliveryCharge: toDecimalNum(row.deliveryCharge),
+    type: row.type === PrismaZoneType.DIVISION ? "DIVISION" : "CUSTOM",
+    isDefault: row.isDefault,
+    isActive: row.isActive,
+  };
+}
+
+function getStaticDivisions(): ZoneRecord[] {
+  return BANGLADESH_DIVISION_ZONES.map((d) => ({
+    _id: d._id,
+    name: d.name,
+    bnName: d.bnName,
+    code: d.code,
+    districts: d.districts,
+    deliveryCharge: d.deliveryCharge,
+    type: "DIVISION",
+    isDefault: d.isDefault,
+    isActive: d.isActive,
+  }));
+}
+
+export async function listBangladeshDivisions(): Promise<ZoneRecord[]> {
   if (isDatabaseConnected()) {
-    const rows = await prisma.zone.findMany({ orderBy: { createdAt: "desc" } });
-    return rows.map((r) => ({ ...r, _id: r.id }));
+    try {
+      const rows = await prisma.zone.findMany({
+        where: { type: PrismaZoneType.DIVISION, isActive: true },
+        orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+      });
+      if (rows.length > 0) return rows.map(mapPrismaZone);
+    } catch (err) {
+      if (!isMissingTableOrClientError(err)) throw err;
+      warnZonesFallback(err);
+    }
   }
-  return mem.zones;
+  return getStaticDivisions();
+}
+
+function mergeWithDivisions(customRows: ZoneRecord[]): ZoneRecord[] {
+  const divisions = getStaticDivisions();
+  const divisionCodes = new Set(divisions.map((d) => d.code.toUpperCase()));
+  const uniqueCustom = customRows
+    .filter((z) => z.type !== "DIVISION" && !divisionCodes.has(z.code.toUpperCase()))
+    .map((z) => ({
+      ...z,
+      type: "CUSTOM" as const,
+      isDefault: false,
+    }));
+  return [...divisions, ...uniqueCustom];
+}
+
+export async function listZones(options?: {
+  type?: ZoneType;
+  activeOnly?: boolean;
+}): Promise<ZoneRecord[]> {
+  if (isDatabaseConnected()) {
+    try {
+      const rows = await prisma.zone.findMany({
+        where: {
+          ...(options?.activeOnly ? { isActive: true } : {}),
+          ...(options?.type
+            ? {
+                type:
+                  options.type === "DIVISION"
+                    ? PrismaZoneType.DIVISION
+                    : PrismaZoneType.CUSTOM,
+              }
+            : {}),
+        },
+        orderBy: [{ type: "asc" }, { isDefault: "desc" }, { name: "asc" }],
+      });
+      if (rows.length > 0 || options?.type === "CUSTOM") {
+        return rows.map(mapPrismaZone);
+      }
+      return getStaticDivisions().filter(
+        (d) => !options?.activeOnly || d.isActive
+      );
+    } catch (err) {
+      if (!isMissingTableOrClientError(err)) throw err;
+      warnZonesFallback(err);
+    }
+  }
+
+  const all = mergeWithDivisions(mem.zones);
+  return all.filter((z) => {
+    if (options?.activeOnly && !z.isActive) return false;
+    if (options?.type && z.type !== options.type) return false;
+    return true;
+  });
+}
+
+export async function resolveZoneByAddress(address: string): Promise<{
+  zone: ZoneRecord | null;
+  defaultZone: ZoneRecord;
+  matchedBy: "ADDRESS" | "DEFAULT";
+}> {
+  const allZones = await listZones({ activeOnly: true });
+  const fallbackDivisions = await listBangladeshDivisions();
+  const defaultZone =
+    allZones.find((z) => z.isDefault) ?? fallbackDivisions[0];
+  const matched = resolveZoneFromAddress(address, allZones);
+  return {
+    zone: matched,
+    defaultZone,
+    matchedBy: matched ? "ADDRESS" : "DEFAULT",
+  };
 }
 
 export async function createZone(input: {
   name: string;
   code: string;
+  bnName?: string;
   districts?: string;
+  aliases?: string[];
   deliveryCharge?: number;
 }): Promise<ZoneRecord> {
-  if (isDatabaseConnected()) {
-    const row = await prisma.zone.create({
-      data: {
-        name: input.name,
-        code: input.code.toUpperCase(),
-        districts: input.districts || "",
-        deliveryCharge: input.deliveryCharge ?? 100,
-        isActive: true,
-      },
-    });
-    return { ...row, _id: row.id };
+  const name = input.name.trim();
+  const code = input.code.trim().toUpperCase();
+  const bnName = (input.bnName || "").trim();
+  const districts = (input.districts || "").trim();
+  const aliases = Array.isArray(input.aliases)
+    ? input.aliases.map((a) => a.trim().toLowerCase()).filter(Boolean)
+    : [];
+  const deliveryCharge = Math.max(
+    0,
+    Math.round(
+      (Number.isFinite(input.deliveryCharge) ? Number(input.deliveryCharge) : 100) * 100
+    ) / 100
+  );
+
+  if (!name) throw new Error("Zone name is required");
+  if (!code) throw new Error("Zone code is required");
+
+  const existing = await listZones();
+  if (existing.some((z) => z.code.toUpperCase() === code)) {
+    throw new Error(`Zone code "${code}" already exists`);
   }
+
+  if (isDatabaseConnected()) {
+    try {
+      const row = await prisma.zone.create({
+        data: {
+          name,
+          bnName,
+          code,
+          districts,
+          aliases,
+          deliveryCharge,
+          type: PrismaZoneType.CUSTOM,
+          isDefault: false,
+          isActive: true,
+        },
+      });
+      return mapPrismaZone(row);
+    } catch (err) {
+      if (!isMissingTableOrClientError(err)) throw err;
+      warnZonesFallback(err);
+    }
+  }
+
   const item: ZoneRecord = {
     _id: `zn-${randomUUID().slice(0, 8)}`,
-    name: input.name,
-    code: input.code.toUpperCase(),
-    districts: input.districts || "",
-    deliveryCharge: input.deliveryCharge ?? 100,
+    name,
+    bnName: bnName || undefined,
+    code,
+    districts,
+    deliveryCharge,
+    type: "CUSTOM",
+    isDefault: false,
     isActive: true,
   };
-  mem.zones.unshift(item);
+  mem.zones.push(item);
   return item;
 }

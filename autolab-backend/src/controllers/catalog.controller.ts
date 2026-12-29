@@ -6,6 +6,7 @@ import {
   createSupplier,
   createTransfer,
   createZone,
+  listBangladeshDivisions,
   listBrands,
   listCategories,
   listCoupons,
@@ -13,6 +14,7 @@ import {
   listSuppliers,
   listTransfers,
   listZones,
+  resolveZoneByAddress,
   toggleCoupon,
   updateReviewStatus,
 } from "../services/catalogStore";
@@ -115,16 +117,40 @@ export async function createSupplierHandler(req: Request, res: Response) {
   res.status(201).json({ ok: true, data });
 }
 
-export async function getZonesHandler(_req: Request, res: Response) {
-  res.json({ ok: true, data: await listZones() });
+export async function getZonesHandler(req: Request, res: Response) {
+  const typeParam = typeof req.query.type === "string" ? req.query.type.toUpperCase() : undefined;
+  const type =
+    typeParam === "DIVISION" || typeParam === "CUSTOM" ? typeParam : undefined;
+  const activeOnly = req.query.activeOnly === "true";
+  res.json({ ok: true, data: await listZones({ type, activeOnly }) });
+}
+
+export async function getBangladeshDivisionsHandler(_req: Request, res: Response) {
+  res.json({ ok: true, data: await listBangladeshDivisions() });
+}
+
+export async function resolveZoneHandler(req: Request, res: Response) {
+  const address = typeof req.query.address === "string" ? req.query.address : "";
+  res.json({ ok: true, data: await resolveZoneByAddress(address) });
 }
 
 export async function createZoneHandler(req: Request, res: Response) {
-  const data = await createZone({
-    name: String(req.body?.name || ""),
-    code: String(req.body?.code || ""),
-    districts: req.body?.districts,
-    deliveryCharge: Number(req.body?.deliveryCharge ?? 100),
-  });
-  res.status(201).json({ ok: true, data });
+  try {
+    const data = await createZone({
+      name: String(req.body?.name || ""),
+      code: String(req.body?.code || ""),
+      bnName: req.body?.bnName ? String(req.body.bnName) : undefined,
+      districts: req.body?.districts ? String(req.body.districts) : undefined,
+      aliases: Array.isArray(req.body?.aliases)
+        ? req.body.aliases.map((a: unknown) => String(a))
+        : undefined,
+      deliveryCharge: Number(req.body?.deliveryCharge ?? 100),
+    });
+    res.status(201).json({ ok: true, data });
+  } catch (err) {
+    res.status(400).json({
+      ok: false,
+      message: (err as Error).message || "Failed to create zone",
+    });
+  }
 }
