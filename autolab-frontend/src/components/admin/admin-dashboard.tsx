@@ -62,6 +62,7 @@ import { SalesOrdersView } from "@/components/admin/sales-orders-view";
 import { QuotationsView } from "@/components/admin/quotations-view";
 import { OrderReturnsView } from "@/components/admin/order-returns-view";
 import { ProductsManagementView } from "@/components/admin/products-management-view";
+import { CategoriesManagementView } from "@/components/admin/categories-management-view";
 import { adminApi, setStoredAdminToken } from "@/lib/admin-api";
 import { useStore } from "@/context/store-context";
 import type {
@@ -873,8 +874,19 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
             />
           ) : activeSection === "categories" ||
             activeSection === "subcategories" ||
-            activeSection === "childcategories" ||
-            activeSection === "brands" ||
+            activeSection === "childcategories" ? (
+            <CategoriesManagementView
+              key={activeSection}
+              initialLevel={
+                activeSection === "subcategories"
+                  ? 1
+                  : activeSection === "childcategories"
+                    ? 2
+                    : 0
+              }
+              onDataChanged={fetchOverview}
+            />
+          ) : activeSection === "brands" ||
             activeSection === "barcode" ||
             activeSection === "coupons" ||
             activeSection === "reviews" ||
