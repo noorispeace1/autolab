@@ -66,6 +66,7 @@ import { CategoriesManagementView } from "@/components/admin/categories-manageme
 import { BrandsManagementView } from "@/components/admin/brands-management-view";
 import { BarcodeManagementView } from "@/components/admin/barcode-management-view";
 import { CouponsManagementView } from "@/components/admin/coupons-management-view";
+import { ReviewsManagementView } from "@/components/admin/reviews-management-view";
 import { adminApi, setStoredAdminToken } from "@/lib/admin-api";
 import { useStore } from "@/context/store-context";
 import type {
@@ -895,8 +896,11 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
             <BarcodeManagementView branchId={branchId} />
           ) : activeSection === "coupons" ? (
             <CouponsManagementView onDataChanged={fetchOverview} />
-          ) : activeSection === "reviews" ||
-            activeSection === "stock-transfers" ||
+          ) : activeSection === "reviews" ? (
+            <ReviewsManagementView
+              onBack={() => setActiveSection("dashboard")}
+            />
+          ) : activeSection === "stock-transfers" ||
             activeSection === "suppliers" ||
             activeSection === "zones" ? (
             <AdminCatalogViews
