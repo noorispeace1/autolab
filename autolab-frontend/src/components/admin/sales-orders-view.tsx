@@ -44,11 +44,13 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { adminApi } from "@/lib/admin-api";
+import { SalesInvoiceDialog } from "@/components/admin/sales-invoice-dialog";
 import type { AdminBranch, AdminOrder } from "@/types/admin";
 
 interface SalesOrdersViewProps {
   branchId: string;
   branches: AdminBranch[];
+  logoUrl?: string;
   globalSearch?: string;
   onOpenPos: () => void;
   onDataChanged: () => void;
@@ -177,6 +179,7 @@ function derivePaymentStatus(
 export function SalesOrdersView({
   branchId,
   branches,
+  logoUrl = "",
   globalSearch = "",
   onOpenPos,
   onDataChanged,
@@ -220,6 +223,13 @@ export function SalesOrdersView({
   const dealersQuery = useQuery({
     queryKey: ["admin", "dealers"],
     queryFn: () => adminApi.getDealers(),
+  });
+
+  const productsQuery = useQuery({
+    queryKey: ["admin", "products", "all"],
+    queryFn: () => adminApi.getProducts("all"),
+    enabled: invoiceOrder !== null,
+    staleTime: 60 * 1000,
   });
 
   const allOrders = useMemo(() => ordersQuery.data ?? [], [ordersQuery.data]);
@@ -1060,153 +1070,24 @@ export function SalesOrdersView({
         ) : null}
       </section>
 
-      {/* Printable Invoice Modal */}
-      <Dialog
-        open={invoiceOrder !== null}
-        onOpenChange={(open) => {
-          if (!open) setInvoiceOrder(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-lg rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-extrabold">
-              <FileText className="w-4 h-4 text-[#DC2626]" />
-              Invoice #{invoiceOrder?.orderNumber}
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              {invoiceOrder ? fmtDate(invoiceOrder.createdAt) : ""}
-            </DialogDescription>
-          </DialogHeader>
-
-          {invoiceOrder ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 text-xs">
-              <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-dashed border-slate-300">
-                <div>
-                  <p className="text-sm font-black text-slate-900">AutoLab</p>
-                  <p className="text-[11px] text-slate-500">
-                    {branchNameMap[invoiceOrder.branchId] || "Main Outlet"}
-                  </p>
-                  <p className="text-[10px] text-slate-400">
-                    {new Date(invoiceOrder.createdAt).toLocaleString("en-BD")}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="font-mono font-bold text-[#DC2626]">
-                    #{invoiceOrder.orderNumber}
-                  </p>
-                  <p className="text-[10px] font-bold uppercase text-slate-500">
-                    {CHANNEL_META[invoiceOrder.channel]?.label} •{" "}
-                    {invoiceOrder.paymentMethod}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between text-[11px]">
-                <div>
-                  <p className="font-bold text-slate-900">
-                    {invoiceOrder.customerName}
-                  </p>
-                  <p className="text-slate-500 font-mono">
-                    {invoiceOrder.customerPhone || "Walk-in"}
-                  </p>
-                </div>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                    STATUS_META[invoiceOrder.status].badgeClass
-                  }`}
-                >
-                  {STATUS_META[invoiceOrder.status].label}
-                </span>
-              </div>
-
-              <table className="w-full text-[11px] border-t border-b border-slate-200">
-                <thead>
-                  <tr className="text-left text-slate-400 uppercase text-[9px]">
-                    <th className="py-1.5">Item</th>
-                    <th className="py-1.5 text-center">Qty</th>
-                    <th className="py-1.5 text-right">Rate</th>
-                    <th className="py-1.5 text-right">Total</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {invoiceOrder.items.map((item, i) => (
-                    <tr key={`${item.productId}-${i}`}>
-                      <td className="py-1.5 pr-2 font-medium text-slate-800">
-                        {item.title}
-                      </td>
-                      <td className="py-1.5 text-center font-bold">
-                        {item.qty}
-                      </td>
-                      <td className="py-1.5 text-right tabular-nums">
-                        {fmtBDT(item.unitPrice)}
-                      </td>
-                      <td className="py-1.5 text-right font-bold tabular-nums">
-                        {fmtBDT(item.total)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <div className="space-y-1 text-[11px]">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Subtotal</span>
-                  <span className="font-semibold tabular-nums">
-                    {fmtBDT(invoiceOrder.subtotal)}
-                  </span>
-                </div>
-                {invoiceOrder.discount > 0 ? (
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Discount</span>
-                    <span className="font-semibold text-emerald-700 tabular-nums">
-                      -{fmtBDT(invoiceOrder.discount)}
-                    </span>
-                  </div>
-                ) : null}
-                <div className="flex justify-between text-sm font-black pt-1 border-t border-slate-200">
-                  <span>Grand Total</span>
-                  <span className="text-[#DC2626] tabular-nums">
-                    {fmtBDT(invoiceOrder.totalAmount)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Paid</span>
-                  <span className="font-bold text-emerald-700 tabular-nums">
-                    {fmtBDT(invoiceOrder.paidAmount)}
-                  </span>
-                </div>
-                {invoiceOrder.dueAmount > 0 ? (
-                  <div className="flex justify-between">
-                    <span className="text-[#DC2626] font-bold">Due</span>
-                    <span className="font-bold text-[#DC2626] tabular-nums">
-                      {fmtBDT(invoiceOrder.dueAmount)}
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => window.print()}
-              className="rounded-xl cursor-pointer"
-            >
-              <Printer className="w-4 h-4 mr-1.5" />
-              Print Invoice
-            </Button>
-            <Button
-              type="button"
-              onClick={() => setInvoiceOrder(null)}
-              className="rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white cursor-pointer"
-            >
-              Close
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* A4 Standard Sales Invoice Modal */}
+      <SalesInvoiceDialog
+        order={invoiceOrder}
+        branch={
+          invoiceOrder
+            ? branches.find((b) => b._id === invoiceOrder.branchId) ?? null
+            : null
+        }
+        customerAddress={
+          invoiceOrder?.customerPhone
+            ? customerAddressByPhone[normalizePhone(invoiceOrder.customerPhone)]
+            : undefined
+        }
+        logoUrl={logoUrl}
+        products={productsQuery.data ?? []}
+        soldBy="Super Admin"
+        onClose={() => setInvoiceOrder(null)}
+      />
 
       {/* Order Details Slide-Over Sheet */}
       <Sheet

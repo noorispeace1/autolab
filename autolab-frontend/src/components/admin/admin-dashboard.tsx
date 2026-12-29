@@ -811,6 +811,7 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
               key={`orders-${branchId}-${globalSearch}`}
               branchId={branchId}
               branches={overview?.branches ?? []}
+              logoUrl={logoUrl}
               globalSearch={globalSearch}
               onOpenPos={() => setActiveSection("pos")}
               onDataChanged={fetchOverview}
