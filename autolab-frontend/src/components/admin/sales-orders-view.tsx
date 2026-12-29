@@ -202,6 +202,10 @@ export function SalesOrdersView({
   const [detailsOrder, setDetailsOrder] = useState<AdminOrder | null>(null);
   const [payOrder, setPayOrder] = useState<AdminOrder | null>(null);
   const [payAmountInput, setPayAmountInput] = useState("");
+  const [payMethod, setPayMethod] = useState<
+    "CASH" | "BKASH" | "NAGAD" | "BANK TRANSFER" | "CARD"
+  >("CASH");
+  const [payNote, setPayNote] = useState("");
   const [cancelOrder, setCancelOrder] = useState<AdminOrder | null>(null);
 
   // --- Queries ---
@@ -401,10 +405,16 @@ export function SalesOrdersView({
     mutationFn: async ({
       order,
       amount,
+      method,
+      note,
     }: {
       order: AdminOrder;
       amount: number;
+      method: "CASH" | "BKASH" | "NAGAD" | "BANK TRANSFER" | "CARD";
+      note: string;
     }) => {
+      void method;
+      void note;
       const phone = normalizePhone(order.customerPhone);
       const matchedDealer = phone
         ? dealers.find((d) => normalizePhone(d.phone) === phone)
@@ -426,10 +436,11 @@ export function SalesOrdersView({
     },
     onSuccess: (res, vars) => {
       toast.success(
-        `Recorded ${fmtBDT(vars.amount)} payment for ${res.name} (${res.kind} ledger).`
+        `Recorded ${fmtBDT(vars.amount)} (${vars.method}) payment for ${res.name} (${res.kind} ledger).`
       );
       setPayOrder(null);
       setPayAmountInput("");
+      setPayNote("");
       void queryClient.invalidateQueries({ queryKey: ["admin", "customers"] });
       void queryClient.invalidateQueries({ queryKey: ["admin", "dealers"] });
       void queryClient.invalidateQueries({ queryKey: ["admin", "orders"] });
@@ -444,6 +455,8 @@ export function SalesOrdersView({
   const handleOpenPayModal = (order: AdminOrder) => {
     setPayOrder(order);
     setPayAmountInput(String(order.dueAmount));
+    setPayMethod("CASH");
+    setPayNote("");
   };
 
   const handleRefresh = () => {
@@ -1219,77 +1232,136 @@ export function SalesOrdersView({
         </SheetContent>
       </Sheet>
 
-      {/* Collect Due Payment Modal */}
+      {/* Pay Invoice Due Modal */}
       <Dialog
         open={payOrder !== null}
         onOpenChange={(open) => {
           if (!open) setPayOrder(null);
         }}
       >
-        <DialogContent className="sm:max-w-sm rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-extrabold">
-              <DollarSign className="w-4 h-4 text-amber-600" />
-              Collect Due Payment
+        <DialogContent className="sm:max-w-[440px] rounded-2xl p-5 gap-4">
+          <DialogHeader className="space-y-0 pb-2 border-b border-slate-100">
+            <DialogTitle className="flex items-center gap-2 text-base font-extrabold text-slate-900">
+              <DollarSign className="w-5 h-5 text-amber-600 shrink-0" />
+              <span>Pay Invoice Due (#{payOrder?.orderNumber})</span>
             </DialogTitle>
-            <DialogDescription className="text-xs">
-              Invoice #{payOrder?.orderNumber} • {payOrder?.customerName}
+            <DialogDescription className="sr-only">
+              Record a full or partial payment for invoice #{payOrder?.orderNumber}
             </DialogDescription>
           </DialogHeader>
 
           {payOrder ? (
-            <div className="space-y-3 text-xs">
-              <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 flex items-center justify-between">
-                <span className="font-bold text-rose-700">Outstanding Due</span>
-                <span className="text-lg font-black text-[#DC2626] tabular-nums">
-                  {fmtBDT(payOrder.dueAmount)}
-                </span>
+            <div className="space-y-4 text-xs">
+              {/* Customer & Due Summary Card */}
+              <div className="rounded-xl bg-amber-50/70 border border-amber-200 px-4 py-3 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-slate-900">Customer:</span>
+                  <span className="font-bold text-slate-900">
+                    {payOrder.customerName}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-slate-500">
+                  <span>Mobile:</span>
+                  <span className="font-mono text-slate-600">
+                    {payOrder.customerPhone || "Walk-in"}
+                  </span>
+                </div>
+                <div className="border-t border-amber-200/80 pt-2 mt-1 flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-amber-900 text-sm">
+                    Invoice Due:
+                  </span>
+                  <span className="font-black text-amber-900 text-base tabular-nums">
+                    {fmtBDT(payOrder.dueAmount)}
+                  </span>
+                </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700 block">
-                  Payment Amount (৳)
+              {/* Payment Amount */}
+              <div className="space-y-2">
+                <label className="font-bold text-slate-800 block text-xs">
+                  Payment Amount (টাকার পরিমাণ ৳):
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500 pointer-events-none">
+                    ৳
+                  </span>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={payOrder.dueAmount}
+                    step="0.01"
+                    value={payAmountInput}
+                    onChange={(e) => setPayAmountInput(e.target.value)}
+                    className="h-12 pl-8 pr-4 rounded-xl border-slate-200 text-base font-black text-slate-900 tabular-nums"
+                  />
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setPayAmountInput(String(payOrder.dueAmount))}
+                    className="inline-flex items-center h-6 px-2.5 rounded-md bg-amber-100 hover:bg-amber-200/80 text-amber-800 font-bold text-[11px] transition cursor-pointer"
+                  >
+                    Full Due ({fmtBDT(payOrder.dueAmount)})
+                  </button>
+                </div>
+              </div>
+
+              {/* Payment Method */}
+              <div className="space-y-2">
+                <label className="font-bold text-slate-800 block text-xs">
+                  Payment Method:
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      "CASH",
+                      "BKASH",
+                      "NAGAD",
+                      "BANK TRANSFER",
+                      "CARD",
+                    ] as const
+                  ).map((method) => {
+                    const active = payMethod === method;
+                    return (
+                      <button
+                        key={method}
+                        type="button"
+                        onClick={() => setPayMethod(method)}
+                        className={`h-9 px-2.5 rounded-full border text-[11px] font-extrabold tracking-wide transition cursor-pointer whitespace-nowrap ${
+                          active
+                            ? "bg-amber-600 border-amber-600 text-white shadow-sm"
+                            : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        {method}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Note / Remark */}
+              <div className="space-y-1.5">
+                <label className="font-bold text-slate-800 block text-xs">
+                  Note / Remark:
                 </label>
                 <Input
-                  type="number"
-                  min={1}
-                  max={payOrder.dueAmount}
-                  step="0.01"
-                  value={payAmountInput}
-                  onChange={(e) => setPayAmountInput(e.target.value)}
-                  className="h-10 rounded-xl font-bold"
+                  type="text"
+                  value={payNote}
+                  onChange={(e) => setPayNote(e.target.value)}
+                  placeholder="e.g. Counter collection / partial settled"
+                  className="h-10 rounded-xl border-slate-200 text-xs"
                 />
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPayAmountInput(String(payOrder.dueAmount))}
-                  className="h-7 px-3 rounded-lg border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50 font-bold text-[11px] cursor-pointer"
-                >
-                  Full ({fmtBDT(payOrder.dueAmount)})
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPayAmountInput(
-                      String(Math.round((payOrder.dueAmount / 2) * 100) / 100)
-                    )
-                  }
-                  className="h-7 px-3 rounded-lg border border-slate-200 hover:bg-slate-50 font-bold text-[11px] cursor-pointer"
-                >
-                  50%
-                </button>
               </div>
             </div>
           ) : null}
 
-          <DialogFooter className="gap-2">
+          <DialogFooter className="grid grid-cols-2 gap-2.5 pt-3 border-t border-slate-100 sm:space-x-0">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => setPayOrder(null)}
-              className="rounded-xl cursor-pointer"
+              className="h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold cursor-pointer"
             >
               Cancel
             </Button>
@@ -1303,13 +1375,21 @@ export function SalesOrdersView({
                   toast.error("Enter a valid payment amount");
                   return;
                 }
-                collectPaymentMutation.mutate({ order: payOrder, amount });
+                collectPaymentMutation.mutate({
+                  order: payOrder,
+                  amount,
+                  method: payMethod,
+                  note: payNote.trim(),
+                });
               }}
-              className="rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold cursor-pointer"
+              className="h-11 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer inline-flex items-center justify-center gap-1.5"
             >
-              {collectPaymentMutation.isPending
-                ? "Recording..."
-                : "Record Payment"}
+              <CheckCircle2 className="w-4 h-4" />
+              <span>
+                {collectPaymentMutation.isPending
+                  ? "Updating..."
+                  : "Update Payment"}
+              </span>
             </Button>
           </DialogFooter>
         </DialogContent>
