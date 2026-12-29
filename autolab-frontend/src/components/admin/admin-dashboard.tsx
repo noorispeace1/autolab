@@ -61,6 +61,7 @@ import { PosOrderCreator } from "@/components/admin/pos-order-creator";
 import { SalesOrdersView } from "@/components/admin/sales-orders-view";
 import { QuotationsView } from "@/components/admin/quotations-view";
 import { OrderReturnsView } from "@/components/admin/order-returns-view";
+import { ProductsManagementView } from "@/components/admin/products-management-view";
 import { adminApi, setStoredAdminToken } from "@/lib/admin-api";
 import { useStore } from "@/context/store-context";
 import type {
@@ -863,8 +864,14 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
                 activeSection === "dealer-ledger" ? "settlements" : "dealers"
               }
             />
-          ) : activeSection === "products" ||
-            activeSection === "categories" ||
+          ) : activeSection === "products" ? (
+            <ProductsManagementView
+              branchId={branchId}
+              globalSearch={globalSearch}
+              branches={overview?.branches ?? []}
+              onDataChanged={fetchOverview}
+            />
+          ) : activeSection === "categories" ||
             activeSection === "subcategories" ||
             activeSection === "childcategories" ||
             activeSection === "brands" ||
