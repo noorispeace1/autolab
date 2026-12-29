@@ -70,6 +70,7 @@ import { ReviewsManagementView } from "@/components/admin/reviews-management-vie
 import { InventoryManagementView } from "@/components/admin/inventory-management-view";
 import { StockTransfersView } from "@/components/admin/stock-transfers-view";
 import { SuppliersManagementView } from "@/components/admin/suppliers-management-view";
+import { PurchasesManagementView } from "@/components/admin/purchases-management-view";
 import { adminApi, setStoredAdminToken } from "@/lib/admin-api";
 import { useStore } from "@/context/store-context";
 import type {
@@ -922,6 +923,12 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
               section={activeSection}
               branchId={branchId}
               globalSearch={globalSearch}
+              branches={overview?.branches ?? []}
+              onDataChanged={fetchOverview}
+            />
+          ) : activeSection === "purchases" ? (
+            <PurchasesManagementView
+              branchId={branchId}
               branches={overview?.branches ?? []}
               onDataChanged={fetchOverview}
             />
