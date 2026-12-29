@@ -872,6 +872,524 @@ export function OrderReturnsView({
           },
         ];
 
+  if (createCustomerOpen) {
+    const finalRefundAmount =
+      custReturnAmountOverride.trim() !== ""
+        ? Math.max(0, Number(custReturnAmountOverride) || 0)
+        : customerReturnCalc.computedRefund;
+
+    const selectedItems = selectedOrder
+      ? selectedOrder.items
+          .map((item) => ({
+            ...item,
+            rQty: itemReturnQtys[item.productId] ?? 0,
+            restore: itemRestoreFlags[item.productId] !== false,
+          }))
+          .filter((item) => item.rQty > 0)
+      : [];
+
+    const activeRefundTab: "CASH" | "DUE_ADJUSTMENT" | "REPLACEMENT" =
+      custRefundMethod === "DUE_ADJUSTMENT"
+        ? "DUE_ADJUSTMENT"
+        : custReturnAmountOverride === "0" && selectedItems.length > 0
+          ? "REPLACEMENT"
+          : "CASH";
+
+    const orderDateLabel = (iso: string) => {
+      const dt = new Date(iso);
+      if (Number.isNaN(dt.getTime())) return iso;
+      return dt.toLocaleDateString("en-US", {
+        month: "numeric",
+        day: "numeric",
+        year: "numeric",
+      });
+    };
+
+    const statusBadgeClass = (status: AdminOrder["status"]) => {
+      if (status === "RETURNED")
+        return "bg-rose-50 text-rose-600 border-rose-200";
+      if (status === "COMPLETED")
+        return "bg-emerald-50 text-emerald-700 border-emerald-200";
+      if (status === "PROCESSING")
+        return "bg-blue-50 text-blue-700 border-blue-200";
+      return "bg-slate-100 text-slate-600 border-slate-200";
+    };
+
+    return (
+      <div className="space-y-4">
+        {/* Top Header Card */}
+        <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.03)] px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              aria-label="Back to returns list"
+              onClick={() => {
+                setCreateCustomerOpen(false);
+                resetCreateCustomerForm();
+              }}
+              className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 cursor-pointer transition"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="w-11 h-11 rounded-2xl bg-orange-50 border border-orange-200 text-orange-600 flex items-center justify-center shrink-0">
+              <RotateCcw className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-xl font-extrabold text-slate-900 tracking-tight leading-tight">
+                Customer Sale Return (গ্রাহক বিক্রয় রিটার্ন ও রিভার্স পিওএস)
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5 truncate">
+                গ্রাহকের বিক্রিত মালামাল ফেরত গ্রহণ, পণ্যের অবস্থা যাচাই, রিফান্ড/স্টোর ক্রেডিট
+                সমন্বয় ও স্টক রিস্টোর
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setCreateCustomerOpen(false);
+                resetCreateCustomerForm();
+              }}
+              className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer transition"
+            >
+              সব রিটার্ন তালিকা
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCreateCustomerOpen(false);
+                resetCreateCustomerForm();
+                setActiveTab("supplier");
+                setCreateSupplierOpen(true);
+              }}
+              className="h-9 px-3.5 rounded-xl border border-orange-200 bg-orange-50/70 hover:bg-orange-100/80 text-orange-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <span>সাপ্লায়ার রিটার্ন পেজ</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </section>
+
+        {/* Main 2-Column Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* Left Column: Order Selection & Items */}
+          <section className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 sm:p-5 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                <Box className="w-4 h-4" />
+              </div>
+              <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 uppercase tracking-tight">
+                ১. মূল সেলস অর্ডার নির্বাচন করুন (SELECT SALES ORDER)
+              </h3>
+            </div>
+
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Input
+                value={orderSearch}
+                onChange={(e) => setOrderSearch(e.target.value)}
+                placeholder="অর্ডার নম্বর, কাস্টমারের নাম বা ফোন নম্বর দিয়ে খুঁজুন..."
+                className="pl-10 h-11 rounded-xl border-slate-200 bg-slate-50/50 focus:bg-white text-xs"
+              />
+            </div>
+
+            {/* Order List */}
+            <div className="max-h-[340px] overflow-y-auto space-y-2.5 pr-1">
+              {ordersQuery.isPending ? (
+                <div className="p-6 text-center text-xs text-slate-500">
+                  অর্ডার লোড হচ্ছে...
+                </div>
+              ) : eligibleOrders.length === 0 ? (
+                <div className="p-8 text-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">
+                  কোনো উপযুক্ত সেলস অর্ডার পাওয়া যায়নি।
+                </div>
+              ) : (
+                eligibleOrders.map((ord) => {
+                  const active = ord._id === selectedOrderId;
+                  return (
+                    <button
+                      key={ord._id}
+                      type="button"
+                      onClick={() => handleSelectOrder(ord)}
+                      className={`w-full rounded-xl border p-3.5 text-left flex items-center justify-between gap-3 transition cursor-pointer ${
+                        active
+                          ? "border-orange-400 bg-orange-50/60 ring-2 ring-orange-500/10"
+                          : "border-slate-200/80 bg-white hover:border-orange-200 hover:bg-slate-50/60"
+                      }`}
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs font-extrabold text-slate-900">
+                            ##{ord.orderNumber}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full border text-[10px] font-extrabold uppercase ${statusBadgeClass(
+                              ord.status
+                            )}`}
+                          >
+                            {ord.status}
+                          </span>
+                        </div>
+                        <p className="text-xs font-semibold text-slate-700 truncate">
+                          {ord.customerName} • {ord.customerPhone || "No phone"}
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          {orderDateLabel(ord.createdAt)} • {ord.items.length}{" "}
+                          items
+                        </p>
+                      </div>
+
+                      <div className="text-right shrink-0 space-y-1">
+                        <p className="text-sm font-black text-slate-900 tabular-nums">
+                          {fmtBDT(ord.totalAmount)}
+                        </p>
+                        <span className="text-[11px] font-bold text-orange-600 inline-flex items-center gap-1">
+                          {active ? "সিলেক্টেড ✓" : "সিলেক্ট করুন →"}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Selected Order Items Table */}
+            {selectedOrder ? (
+              <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-extrabold text-slate-800">
+                    ২. ফেরতযোগ্য পণ্যসমূহ (#{selectedOrder.orderNumber})
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const allMax: Record<string, number> = {};
+                      for (const item of selectedOrder.items) {
+                        allMax[item.productId] = item.qty;
+                      }
+                      setItemReturnQtys(allMax);
+                    }}
+                    className="text-[11px] font-bold text-orange-600 hover:underline cursor-pointer"
+                  >
+                    সব পণ্য সিলেক্ট করুন
+                  </button>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
+                        <tr>
+                          <th className="px-3 py-2 text-left">Product</th>
+                          <th className="px-2 py-2 text-center">Ordered</th>
+                          <th className="px-2 py-2 text-center">Return Qty</th>
+                          <th className="px-2 py-2 text-center">Restock?</th>
+                          <th className="px-3 py-2 text-right">Value</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {selectedOrder.items.map((item) => {
+                          const rQty = itemReturnQtys[item.productId] ?? 0;
+                          const restore =
+                            itemRestoreFlags[item.productId] !== false;
+                          return (
+                            <tr key={item.productId}>
+                              <td className="px-3 py-2.5">
+                                <p className="font-semibold text-slate-900">
+                                  {item.title}
+                                </p>
+                                <p className="text-[10px] text-slate-500">
+                                  Unit: {fmtBDT(item.unitPrice)}
+                                </p>
+                              </td>
+                              <td className="px-2 py-2.5 text-center font-bold">
+                                {item.qty}
+                              </td>
+                              <td className="px-2 py-2.5">
+                                <div className="flex items-center justify-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setItemReturnQtys((prev) => ({
+                                        ...prev,
+                                        [item.productId]: Math.max(0, rQty - 1),
+                                      }))
+                                    }
+                                    className="w-6 h-6 rounded border border-slate-200 flex items-center justify-center hover:bg-slate-100 cursor-pointer"
+                                  >
+                                    <Minus className="w-3 h-3" />
+                                  </button>
+                                  <span className="w-7 text-center font-bold tabular-nums">
+                                    {rQty}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setItemReturnQtys((prev) => ({
+                                        ...prev,
+                                        [item.productId]: Math.min(
+                                          item.qty,
+                                          rQty + 1
+                                        ),
+                                      }))
+                                    }
+                                    className="w-6 h-6 rounded border border-slate-200 flex items-center justify-center hover:bg-slate-100 cursor-pointer"
+                                  >
+                                    <Plus className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </td>
+                              <td className="px-2 py-2.5 text-center">
+                                <input
+                                  type="checkbox"
+                                  checked={restore}
+                                  onChange={(e) =>
+                                    setItemRestoreFlags((prev) => ({
+                                      ...prev,
+                                      [item.productId]: e.target.checked,
+                                    }))
+                                  }
+                                  className="w-4 h-4 accent-orange-600 cursor-pointer"
+                                />
+                              </td>
+                              <td className="px-3 py-2.5 text-right font-bold text-slate-900 tabular-nums">
+                                {fmtBDT(rQty * item.unitPrice)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+          </section>
+
+          {/* Right Column: Return Basket & Checkout */}
+          <section className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 sm:p-5 space-y-4">
+            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+              <div className="w-8 h-8 rounded-xl bg-orange-50 border border-orange-200 text-orange-600 flex items-center justify-center shrink-0">
+                <RotateCcw className="w-4 h-4" />
+              </div>
+              <h3 className="text-sm font-extrabold text-slate-900">
+                রিটার্ন বাস্কেট ({customerReturnCalc.returningQty} টি আইটেম)
+              </h3>
+            </div>
+
+            {/* Basket Items / Empty State */}
+            {selectedItems.length === 0 ? (
+              <div className="py-8 text-center space-y-1.5 border-b border-slate-100">
+                <Box className="w-8 h-8 text-slate-300 mx-auto" />
+                <p className="text-xs font-bold text-slate-500">
+                  কোন পণ্য এখনও রিটার্ন বাস্কেটে যুক্ত হয়নি
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  বাম পাশের অর্ডার থেকে পণ্য যোগ করুন
+                </p>
+              </div>
+            ) : (
+              <div className="max-h-40 overflow-y-auto divide-y divide-slate-100 border-b border-slate-100 pb-2">
+                {selectedItems.map((item) => (
+                  <div
+                    key={item.productId}
+                    className="py-2 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-800 truncate">
+                        {item.title}
+                      </p>
+                      <p className="text-[10px] text-slate-500">
+                        {item.rQty} × {fmtBDT(item.unitPrice)}{" "}
+                        {item.restore ? "• স্টকে ফিরবে" : "• ড্যামেজ/রিস্টক নয়"}
+                      </p>
+                    </div>
+                    <span className="font-extrabold text-slate-900 tabular-nums shrink-0">
+                      {fmtBDT(item.rQty * item.unitPrice)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Reason */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 block">
+                রিটার্নের কারণ (Return Reason) *
+              </label>
+              <select
+                value={custReasonCode}
+                onChange={(e) => setCustReasonCode(e.target.value)}
+                className="w-full h-10 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-800 bg-white cursor-pointer"
+              >
+                {REASON_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {custReasonCode === "OTHER" ? (
+              <Input
+                value={custCustomReason}
+                onChange={(e) => setCustCustomReason(e.target.value)}
+                placeholder="রিটার্নের কারণ লিখুন..."
+                className="h-9 rounded-xl text-xs"
+              />
+            ) : null}
+
+            {/* Refund Method Segmented Buttons */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 block">
+                রিফান্ড / এডজাস্টমেন্ট মেথড (Refund Method) *
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustRefundMethod("CASH");
+                    if (custReturnAmountOverride === "0") {
+                      setCustReturnAmountOverride("");
+                    }
+                  }}
+                  className={`h-11 px-2 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
+                    activeRefundTab === "CASH"
+                      ? "bg-orange-600 border-orange-600 text-white shadow-sm"
+                      : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  নগদ / MFS
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustRefundMethod("DUE_ADJUSTMENT");
+                    if (custReturnAmountOverride === "0") {
+                      setCustReturnAmountOverride("");
+                    }
+                  }}
+                  className={`h-11 px-2 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
+                    activeRefundTab === "DUE_ADJUSTMENT"
+                      ? "bg-orange-600 border-orange-600 text-white shadow-sm"
+                      : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  স্টোর ক্রেডিট
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustRefundMethod("BANK");
+                    setCustReturnAmountOverride("0");
+                  }}
+                  className={`h-11 px-2 rounded-xl border text-[11px] font-bold transition cursor-pointer leading-tight ${
+                    activeRefundTab === "REPLACEMENT"
+                      ? "bg-orange-600 border-orange-600 text-white shadow-sm"
+                      : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  রিপ্লেসমেন্ট / নো রিফান্ড
+                </button>
+              </div>
+            </div>
+
+            {/* Refund Amount */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-slate-700">
+                  রিফান্ডের টাকার পরিমাণ (Refund Amount):
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCustReturnAmountOverride(
+                      String(customerReturnCalc.computedRefund)
+                    )
+                  }
+                  className="text-[11px] font-bold text-orange-600 hover:underline cursor-pointer"
+                >
+                  মোট মান সেট করুন
+                </button>
+              </div>
+              <Input
+                type="number"
+                min={0}
+                value={
+                  custReturnAmountOverride !== ""
+                    ? custReturnAmountOverride
+                    : String(customerReturnCalc.computedRefund)
+                }
+                onChange={(e) => setCustReturnAmountOverride(e.target.value)}
+                className="h-10 rounded-xl border-slate-200 text-sm font-extrabold text-slate-900 tabular-nums"
+              />
+            </div>
+
+            {/* Notes */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 block">
+                নোট বা অতিরিক্ত মন্তব্য (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={custNotes}
+                onChange={(e) => setCustNotes(e.target.value)}
+                placeholder="রিটার্নের কারণ বা কাস্টমার স্টেটমেন্ট লিখুন..."
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-orange-400 resize-none"
+              />
+            </div>
+
+            {/* Summary Totals */}
+            <div className="space-y-2 pt-2 border-t border-slate-100 text-xs">
+              <div className="flex items-center justify-between text-slate-500">
+                <span>মোট রিটার্ন পরিমাণ:</span>
+                <span className="font-bold text-slate-900 tabular-nums">
+                  {customerReturnCalc.returningQty} পিস
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800">মোট রিটার্ন মূল্য:</span>
+                <span className="font-black text-slate-900 tabular-nums">
+                  {fmtBDT(customerReturnCalc.computedRefund)}
+                </span>
+              </div>
+
+              <div className="rounded-xl bg-orange-50/80 border border-orange-200 px-4 py-3 flex items-center justify-between">
+                <span className="text-xs font-extrabold text-orange-800">
+                  চূড়ান্ত রিফান্ড পরিমাণ:
+                </span>
+                <span className="text-base font-black text-orange-700 tabular-nums">
+                  {fmtBDT(finalRefundAmount)}
+                </span>
+              </div>
+            </div>
+
+            {/* Submit Button */}
+            <Button
+              type="button"
+              disabled={
+                !selectedOrder ||
+                customerReturnCalc.returningQty === 0 ||
+                createCustomerMutation.isPending
+              }
+              onClick={() => createCustomerMutation.mutate()}
+              className="w-full h-11 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:bg-orange-300 text-white font-bold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>
+                {createCustomerMutation.isPending
+                  ? "প্রসেস হচ্ছে..."
+                  : "কনফার্ম ও রিটার্ন সম্পন্ন করুন (Process Return)"}
+              </span>
+            </Button>
+          </section>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {/* Top Segmented Tab Switcher */}
@@ -1504,332 +2022,6 @@ export function OrderReturnsView({
           })}
         </div>
       )}
-
-      {/* ================================================================= */}
-      {/* DIALOG: Create Customer Return                                    */}
-      {/* ================================================================= */}
-      <Dialog
-        open={createCustomerOpen}
-        onOpenChange={(open) => {
-          setCreateCustomerOpen(open);
-          if (!open) resetCreateCustomerForm();
-        }}
-      >
-        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-lg">
-              <RotateCcw className="w-5 h-5 text-orange-600" />
-              Create Customer Sale Return (নতুন বিক্রয় রিটার্ন)
-            </DialogTitle>
-            <DialogDescription>
-              Select an order, choose quantities to return, toggle inventory
-              restock, and calculate the exact refund voucher.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 py-2">
-            {/* Step 1: Select Order */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                1. Select Eligible Order (অর্ডার নির্বাচন করুন)
-              </label>
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <Input
-                  value={orderSearch}
-                  onChange={(e) => setOrderSearch(e.target.value)}
-                  placeholder="Search order number, customer name or phone..."
-                  className="pl-9 h-10 rounded-xl"
-                />
-              </div>
-
-              <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
-                {ordersQuery.isPending ? (
-                  <p className="p-3 text-xs text-slate-500">
-                    Loading orders...
-                  </p>
-                ) : eligibleOrders.length === 0 ? (
-                  <p className="p-3 text-xs text-slate-500">
-                    No eligible active orders found.
-                  </p>
-                ) : (
-                  eligibleOrders.map((ord) => {
-                    const active = ord._id === selectedOrderId;
-                    return (
-                      <button
-                        key={ord._id}
-                        type="button"
-                        onClick={() => handleSelectOrder(ord)}
-                        className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
-                          active
-                            ? "bg-orange-50 text-orange-900"
-                            : "hover:bg-slate-50"
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold">
-                            #{ord.orderNumber} — {ord.customerName}
-                          </p>
-                          <p className="text-[11px] text-slate-500">
-                            {ord.customerPhone || "No phone"} •{" "}
-                            {ord.items.length} item(s) • {ord.status}
-                          </p>
-                        </div>
-                        <span className="text-xs font-extrabold text-slate-900 shrink-0">
-                          {fmtBDT(ord.totalAmount)}
-                        </span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-
-            {/* Step 2: Select Return Items & Qty */}
-            {selectedOrder ? (
-              <>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    2. Items to Return &amp; Restock Option
-                  </label>
-                  <div className="rounded-xl border border-slate-200 overflow-hidden">
-                    <table className="w-full text-xs">
-                      <thead className="bg-slate-50 text-slate-500">
-                        <tr>
-                          <th className="px-3 py-2 text-left">Product</th>
-                          <th className="px-2 py-2 text-center">Ordered</th>
-                          <th className="px-2 py-2 text-center">Return Qty</th>
-                          <th className="px-2 py-2 text-center">Restock?</th>
-                          <th className="px-3 py-2 text-right">Line Value</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {selectedOrder.items.map((item) => {
-                          const rQty = itemReturnQtys[item.productId] ?? 0;
-                          const restore =
-                            itemRestoreFlags[item.productId] !== false;
-                          return (
-                            <tr key={item.productId}>
-                              <td className="px-3 py-2.5">
-                                <p className="font-semibold text-slate-900">
-                                  {item.title}
-                                </p>
-                                <p className="text-[11px] text-slate-500">
-                                  Unit: {fmtBDT(item.unitPrice)}
-                                </p>
-                              </td>
-                              <td className="px-2 py-2.5 text-center font-bold">
-                                {item.qty}
-                              </td>
-                              <td className="px-2 py-2.5">
-                                <div className="flex items-center justify-center gap-1">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setItemReturnQtys((prev) => ({
-                                        ...prev,
-                                        [item.productId]: Math.max(0, rQty - 1),
-                                      }))
-                                    }
-                                    className="w-6 h-6 rounded border border-slate-200 flex items-center justify-center hover:bg-slate-100 cursor-pointer"
-                                  >
-                                    <Minus className="w-3 h-3" />
-                                  </button>
-                                  <span className="w-7 text-center font-bold">
-                                    {rQty}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setItemReturnQtys((prev) => ({
-                                        ...prev,
-                                        [item.productId]: Math.min(
-                                          item.qty,
-                                          rQty + 1
-                                        ),
-                                      }))
-                                    }
-                                    className="w-6 h-6 rounded border border-slate-200 flex items-center justify-center hover:bg-slate-100 cursor-pointer"
-                                  >
-                                    <Plus className="w-3 h-3" />
-                                  </button>
-                                </div>
-                              </td>
-                              <td className="px-2 py-2.5 text-center">
-                                <input
-                                  type="checkbox"
-                                  checked={restore}
-                                  onChange={(e) =>
-                                    setItemRestoreFlags((prev) => ({
-                                      ...prev,
-                                      [item.productId]: e.target.checked,
-                                    }))
-                                  }
-                                  className="w-4 h-4 accent-orange-600 cursor-pointer"
-                                />
-                              </td>
-                              <td className="px-3 py-2.5 text-right font-bold text-slate-900">
-                                {fmtBDT(rQty * item.unitPrice)}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* Step 3: Reason, Refund Method, Notes */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-bold text-slate-700 mb-1 block">
-                      Return Reason (রিটার্নের কারণ)
-                    </label>
-                    <select
-                      value={custReasonCode}
-                      onChange={(e) => setCustReasonCode(e.target.value)}
-                      className="w-full h-10 rounded-xl border border-slate-200 px-3 text-xs bg-white"
-                    >
-                      {REASON_OPTIONS.map((opt) => (
-                        <option key={opt.code} value={opt.code}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-xs font-bold text-slate-700 mb-1 block">
-                      Refund Method (রিফান্ড মাধ্যম)
-                    </label>
-                    <select
-                      value={custRefundMethod}
-                      onChange={(e) =>
-                        setCustRefundMethod(e.target.value as RefundMethod)
-                      }
-                      className="w-full h-10 rounded-xl border border-slate-200 px-3 text-xs bg-white"
-                    >
-                      {REFUND_METHODS.map((m) => (
-                        <option key={m.value} value={m.value}>
-                          {m.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {custReasonCode === "OTHER" ? (
-                  <div>
-                    <label className="text-xs font-bold text-slate-700 mb-1 block">
-                      Custom Reason
-                    </label>
-                    <Input
-                      value={custCustomReason}
-                      onChange={(e) => setCustCustomReason(e.target.value)}
-                      placeholder="Specify return reason..."
-                      className="h-10 rounded-xl text-xs"
-                    />
-                  </div>
-                ) : null}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-bold text-slate-700 mb-1 block">
-                      Refund Amount Override (optional)
-                    </label>
-                    <Input
-                      type="number"
-                      min={0}
-                      max={selectedOrder.totalAmount}
-                      value={custReturnAmountOverride}
-                      onChange={(e) =>
-                        setCustReturnAmountOverride(e.target.value)
-                      }
-                      placeholder={`Auto: ${customerReturnCalc.computedRefund}`}
-                      className="h-10 rounded-xl text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-700 mb-1 block">
-                      Internal Notes (নোট)
-                    </label>
-                    <Input
-                      value={custNotes}
-                      onChange={(e) => setCustNotes(e.target.value)}
-                      placeholder="Condition details, inspection remarks..."
-                      className="h-10 rounded-xl text-xs"
-                    />
-                  </div>
-                </div>
-
-                {/* Live Calculation Summary */}
-                <div className="rounded-xl bg-orange-50/70 border border-orange-200 p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                  <div>
-                    <p className="text-orange-700 font-semibold">Return Type</p>
-                    <p className="font-extrabold text-slate-900 mt-0.5">
-                      {customerReturnCalc.isFull
-                        ? "FULL RETURN"
-                        : "PARTIAL RETURN"}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-orange-700 font-semibold">Items</p>
-                    <p className="font-extrabold text-slate-900 mt-0.5">
-                      {customerReturnCalc.returningQty} /{" "}
-                      {customerReturnCalc.orderedQty}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-orange-700 font-semibold">
-                      Stock to Restore
-                    </p>
-                    <p className="font-extrabold text-emerald-700 mt-0.5">
-                      +{customerReturnCalc.restoreQty} Pcs
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-orange-700 font-semibold">
-                      Refund Total
-                    </p>
-                    <p className="font-extrabold text-orange-700 mt-0.5 text-sm">
-                      {fmtBDT(
-                        custReturnAmountOverride.trim() !== ""
-                          ? Number(custReturnAmountOverride)
-                          : customerReturnCalc.computedRefund
-                      )}
-                    </p>
-                  </div>
-                </div>
-              </>
-            ) : null}
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setCreateCustomerOpen(false)}
-              className="rounded-xl"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              disabled={
-                !selectedOrder ||
-                customerReturnCalc.returningQty === 0 ||
-                createCustomerMutation.isPending
-              }
-              onClick={() => createCustomerMutation.mutate()}
-              className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl cursor-pointer"
-            >
-              {createCustomerMutation.isPending
-                ? "Processing..."
-                : "Confirm Return & Restore Stock"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* ================================================================= */}
       {/* DIALOG: Edit Customer Return                                      */}
