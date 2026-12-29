@@ -152,6 +152,84 @@ function defaultValidityIso(): string {
   return new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
 }
 
+interface ParsedLineItem {
+  sl: number;
+  sku: string;
+  title: string;
+  brand: string;
+  rate: number;
+  qty: number;
+}
+
+function parseLineItems(
+  cleanSummary: string,
+  quoteType: QuoteType,
+  totalAmount: number,
+  products: Array<{
+    _id: string;
+    sku: string;
+    title: string;
+    brand: string;
+    buyingPrice: number;
+    sellingPrice: number;
+  }>
+): ParsedLineItem[] {
+  const chunks = cleanSummary
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (chunks.length === 0) {
+    return [
+      {
+        sl: 1,
+        sku: "—",
+        title: "Quotation Items",
+        brand: "—",
+        rate: totalAmount,
+        qty: 1,
+      },
+    ];
+  }
+
+  const items = chunks.map((chunk, idx) => {
+    const match = chunk.match(/^(\d+)\s*[×xX]\s*(.+)$/);
+    const qty = match ? Math.max(1, Number(match[1])) : 1;
+    const rawTitle = (match ? match[2] : chunk).trim();
+    const lower = rawTitle.toLowerCase();
+
+    const matched = products.find(
+      (p) =>
+        p.title.toLowerCase() === lower ||
+        p.title.toLowerCase().includes(lower) ||
+        lower.includes(p.title.toLowerCase()) ||
+        p.sku.toLowerCase() === lower
+    );
+
+    const rate = matched
+      ? quoteType === "SUPPLIER"
+        ? matched.buyingPrice
+        : matched.sellingPrice
+      : 0;
+
+    return {
+      sl: idx + 1,
+      sku: matched?.sku || "N/A",
+      title: matched?.title || rawTitle,
+      brand: matched?.brand || "—",
+      rate,
+      qty,
+    };
+  });
+
+  // If no catalog prices matched and there's only 1 item, show totalAmount as rate
+  if (items.length === 1 && items[0].rate === 0 && totalAmount > 0) {
+    items[0].rate = Math.round((totalAmount / items[0].qty) * 100) / 100;
+  }
+
+  return items;
+}
+
 export function QuotationsView({
   branchId,
   branches,
@@ -467,11 +545,10 @@ export function QuotationsView({
         <button
           type="button"
           onClick={() => setActiveTab("ALL")}
-          className={`text-left bg-white rounded-2xl border shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 sm:p-5 flex items-center justify-between gap-3 transition cursor-pointer ${
-            activeTab === "ALL"
-              ? "border-slate-300"
-              : "border-slate-200/80 hover:border-slate-300"
-          }`}
+          className={`text-left bg-white rounded-2xl border shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 sm:p-5 flex items-center justify-between gap-3 transition cursor-pointer ${activeTab === "ALL"
+            ? "border-slate-300"
+            : "border-slate-200/80 hover:border-slate-300"
+            }`}
         >
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -492,11 +569,10 @@ export function QuotationsView({
         <button
           type="button"
           onClick={() => setActiveTab("CUSTOMER")}
-          className={`text-left bg-white rounded-2xl border shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 sm:p-5 flex items-center justify-between gap-3 transition cursor-pointer ${
-            activeTab === "CUSTOMER"
-              ? "border-emerald-400 ring-2 ring-emerald-500/10"
-              : "border-slate-200/80 hover:border-emerald-200"
-          }`}
+          className={`text-left bg-white rounded-2xl border shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 sm:p-5 flex items-center justify-between gap-3 transition cursor-pointer ${activeTab === "CUSTOMER"
+            ? "border-emerald-400 ring-2 ring-emerald-500/10"
+            : "border-slate-200/80 hover:border-emerald-200"
+            }`}
         >
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 inline-flex items-center gap-1">
@@ -518,11 +594,10 @@ export function QuotationsView({
         <button
           type="button"
           onClick={() => setActiveTab("SUPPLIER")}
-          className={`text-left bg-white rounded-2xl border shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 sm:p-5 flex items-center justify-between gap-3 transition cursor-pointer ${
-            activeTab === "SUPPLIER"
-              ? "border-purple-400 ring-2 ring-purple-500/10"
-              : "border-slate-200/80 hover:border-purple-200"
-          }`}
+          className={`text-left bg-white rounded-2xl border shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 sm:p-5 flex items-center justify-between gap-3 transition cursor-pointer ${activeTab === "SUPPLIER"
+            ? "border-purple-400 ring-2 ring-purple-500/10"
+            : "border-slate-200/80 hover:border-purple-200"
+            }`}
         >
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#7C3AED] inline-flex items-center gap-1">
@@ -549,20 +624,18 @@ export function QuotationsView({
           <button
             type="button"
             onClick={() => setActiveTab("ALL")}
-            className={`inline-flex items-center gap-2 h-9 px-3.5 rounded-full text-xs font-bold transition cursor-pointer ${
-              activeTab === "ALL"
-                ? "bg-[#0F172A] text-white shadow-sm"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200/70"
-            }`}
+            className={`inline-flex items-center gap-2 h-9 px-3.5 rounded-full text-xs font-bold transition cursor-pointer ${activeTab === "ALL"
+              ? "bg-[#0F172A] text-white shadow-sm"
+              : "bg-slate-100 text-slate-700 hover:bg-slate-200/70"
+              }`}
           >
             <FileText className="w-3.5 h-3.5" />
             <span>All Quotes</span>
             <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${
-                activeTab === "ALL"
-                  ? "bg-white/20 text-white"
-                  : "bg-white text-slate-600"
-              }`}
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${activeTab === "ALL"
+                ? "bg-white/20 text-white"
+                : "bg-white text-slate-600"
+                }`}
             >
               {summary.totalCount}
             </span>
@@ -571,20 +644,18 @@ export function QuotationsView({
           <button
             type="button"
             onClick={() => setActiveTab("CUSTOMER")}
-            className={`inline-flex items-center gap-2 h-9 px-3.5 rounded-full border text-xs font-bold transition cursor-pointer ${
-              activeTab === "CUSTOMER"
-                ? "bg-emerald-600 border-emerald-600 text-white shadow-sm"
-                : "bg-emerald-50/70 border-emerald-200 text-emerald-700 hover:bg-emerald-100/70"
-            }`}
+            className={`inline-flex items-center gap-2 h-9 px-3.5 rounded-full border text-xs font-bold transition cursor-pointer ${activeTab === "CUSTOMER"
+              ? "bg-emerald-600 border-emerald-600 text-white shadow-sm"
+              : "bg-emerald-50/70 border-emerald-200 text-emerald-700 hover:bg-emerald-100/70"
+              }`}
           >
             <User className="w-3.5 h-3.5" />
             <span>Customer Quotes (সেলস কোটেশন)</span>
             <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${
-                activeTab === "CUSTOMER"
-                  ? "bg-white/20 text-white"
-                  : "bg-white text-emerald-700"
-              }`}
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${activeTab === "CUSTOMER"
+                ? "bg-white/20 text-white"
+                : "bg-white text-emerald-700"
+                }`}
             >
               {summary.customerCount}
             </span>
@@ -593,20 +664,18 @@ export function QuotationsView({
           <button
             type="button"
             onClick={() => setActiveTab("SUPPLIER")}
-            className={`inline-flex items-center gap-2 h-9 px-3.5 rounded-full border text-xs font-bold transition cursor-pointer ${
-              activeTab === "SUPPLIER"
-                ? "bg-[#7C3AED] border-[#7C3AED] text-white shadow-sm"
-                : "bg-purple-50/70 border-purple-200 text-[#7C3AED] hover:bg-purple-100/70"
-            }`}
+            className={`inline-flex items-center gap-2 h-9 px-3.5 rounded-full border text-xs font-bold transition cursor-pointer ${activeTab === "SUPPLIER"
+              ? "bg-[#7C3AED] border-[#7C3AED] text-white shadow-sm"
+              : "bg-purple-50/70 border-purple-200 text-[#7C3AED] hover:bg-purple-100/70"
+              }`}
           >
             <Building2 className="w-3.5 h-3.5" />
             <span>Supplier Requisitions (সাপ্লায়ার চাহিদাপত্র)</span>
             <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${
-                activeTab === "SUPPLIER"
-                  ? "bg-white/20 text-white"
-                  : "bg-white text-[#7C3AED]"
-              }`}
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${activeTab === "SUPPLIER"
+                ? "bg-white/20 text-white"
+                : "bg-white text-[#7C3AED]"
+                }`}
             >
               {summary.supplierCount}
             </span>
@@ -781,11 +850,10 @@ export function QuotationsView({
 
                       <td className="py-3.5 px-2.5 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${
-                            isSupplier
-                              ? "bg-purple-50 text-[#7C3AED] border-purple-200"
-                              : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          }`}
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${isSupplier
+                            ? "bg-purple-50 text-[#7C3AED] border-purple-200"
+                            : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            }`}
                         >
                           {isSupplier ? (
                             <Building2 className="w-3 h-3" />
@@ -827,11 +895,10 @@ export function QuotationsView({
 
                       <td className="py-3.5 px-2.5 whitespace-nowrap">
                         <span
-                          className={`text-[11px] font-semibold ${
-                            quote.isExpired
-                              ? "text-[#DC2626]"
-                              : "text-slate-700"
-                          }`}
+                          className={`text-[11px] font-semibold ${quote.isExpired
+                            ? "text-[#DC2626]"
+                            : "text-slate-700"
+                            }`}
                         >
                           {fmtShortDate(quote.raw.validUntil)}
                         </span>
@@ -853,9 +920,8 @@ export function QuotationsView({
                               e.target.value as QuoteUiStatus
                             )
                           }
-                          className={`h-8 px-2.5 rounded-lg border text-[10px] font-extrabold uppercase cursor-pointer focus:outline-none ${
-                            STATUS_CLASSES[quote.displayStatus]
-                          }`}
+                          className={`h-8 px-2.5 rounded-lg border text-[10px] font-extrabold uppercase cursor-pointer focus:outline-none ${STATUS_CLASSES[quote.displayStatus]
+                            }`}
                         >
                           <option value="DRAFT">DRAFT</option>
                           <option value="SENT">SENT</option>
@@ -953,11 +1019,10 @@ export function QuotationsView({
                   setPartyName("");
                   setPartyPhone("");
                 }}
-                className={`h-9 rounded-lg font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                  quoteType === "CUSTOMER"
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "text-slate-600"
-                }`}
+                className={`h-9 rounded-lg font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${quoteType === "CUSTOMER"
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : "text-slate-600"
+                  }`}
               >
                 <User className="w-3.5 h-3.5" />
                 Customer Quote
@@ -969,11 +1034,10 @@ export function QuotationsView({
                   setPartyName("");
                   setPartyPhone("");
                 }}
-                className={`h-9 rounded-lg font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                  quoteType === "SUPPLIER"
-                    ? "bg-[#7C3AED] text-white shadow-xs"
-                    : "text-slate-600"
-                }`}
+                className={`h-9 rounded-lg font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${quoteType === "SUPPLIER"
+                  ? "bg-[#7C3AED] text-white shadow-xs"
+                  : "text-slate-600"
+                  }`}
               >
                 <Building2 className="w-3.5 h-3.5" />
                 Supplier Requisition
@@ -1011,15 +1075,15 @@ export function QuotationsView({
                   <option value="">-- Optional lookup --</option>
                   {quoteType === "SUPPLIER"
                     ? suppliers.map((s) => (
-                        <option key={s._id} value={s._id}>
-                          {s.companyName || s.name} ({s.phone})
-                        </option>
-                      ))
+                      <option key={s._id} value={s._id}>
+                        {s.companyName || s.name} ({s.phone})
+                      </option>
+                    ))
                     : customers.map((c) => (
-                        <option key={c._id} value={c._id}>
-                          {c.name} ({c.phone})
-                        </option>
-                      ))}
+                      <option key={c._id} value={c._id}>
+                        {c.name} ({c.phone})
+                      </option>
+                    ))}
                 </select>
               </div>
 
@@ -1237,107 +1301,357 @@ export function QuotationsView({
         </DialogContent>
       </Dialog>
 
-      {/* Printable Quotation / Invoice Modal */}
+      {/* Printable Quotation / RFQ Invoice Modal */}
       <Dialog
         open={previewQuote !== null}
         onOpenChange={(open) => {
           if (!open) setPreviewQuote(null);
         }}
       >
-        <DialogContent className="sm:max-w-lg rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-extrabold">
-              <FileText className="w-4 h-4 text-[#DC2626]" />
-              {previewQuote?.quoteType === "SUPPLIER"
-                ? "Supplier Purchase Requisition"
-                : "Customer Sales Quotation"}
-            </DialogTitle>
-            <DialogDescription className="text-xs font-mono">
-              {previewQuote?.raw.quoteNo}
-            </DialogDescription>
-          </DialogHeader>
-
+        <DialogContent
+          showCloseButton={false}
+          className="sm:max-w-[900px] w-[96vw] p-0 gap-0 rounded-2xl overflow-hidden border-0 shadow-2xl max-h-[94vh] flex flex-col bg-slate-100"
+        >
           {previewQuote ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 text-xs">
-              <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-dashed border-slate-300">
-                <div>
-                  <p className="text-sm font-black text-slate-900">AutoLab</p>
-                  <p className="text-[11px] text-slate-500">
-                    {branchNameMap[previewQuote.raw.branchId] || "Main Outlet"}
-                  </p>
-                  <p className="text-[10px] text-slate-400">
-                    Issued: {fmtFullDate(previewQuote.raw.createdAt)}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="font-mono font-bold text-blue-700">
-                    {previewQuote.raw.quoteNo}
-                  </p>
-                  <p className="text-[10px] font-bold text-slate-500 mt-0.5">
-                    Valid Until: {fmtFullDate(previewQuote.raw.validUntil)}
-                  </p>
-                </div>
-              </div>
+            (() => {
+              const isSupplier = previewQuote.quoteType === "SUPPLIER";
+              const branch =
+                branches.find((b) => b._id === previewQuote.raw.branchId) ??
+                branches[0] ??
+                null;
+              const matchedParty = isSupplier
+                ? suppliers.find(
+                  (s) =>
+                    (s.phone &&
+                      s.phone === previewQuote.raw.customerPhone) ||
+                    s.companyName === previewQuote.raw.customerName ||
+                    s.name === previewQuote.raw.customerName
+                )
+                : customers.find(
+                  (c) =>
+                    (c.phone &&
+                      c.phone === previewQuote.raw.customerPhone) ||
+                    c.name === previewQuote.raw.customerName
+                );
+              const lineItems = parseLineItems(
+                previewQuote.cleanSummary,
+                previewQuote.quoteType,
+                previewQuote.raw.totalAmount,
+                products
+              );
+              const totalUnits = lineItems.reduce((s, i) => s + i.qty, 0);
 
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-[10px] uppercase font-bold text-slate-400">
-                    {previewQuote.quoteType === "SUPPLIER"
-                      ? "Supplier"
-                      : "Customer"}
-                  </p>
-                  <p className="font-bold text-slate-900">
-                    {previewQuote.raw.customerName}
-                  </p>
-                  <p className="font-mono text-slate-500">
-                    {previewQuote.raw.customerPhone || "—"}
-                  </p>
-                </div>
-                <span
-                  className={`px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${
-                    STATUS_CLASSES[previewQuote.displayStatus]
-                  }`}
-                >
-                  {previewQuote.displayStatus}
-                </span>
-              </div>
+              return (
+                <>
+                  {/* Dark Top Header Bar */}
+                  <div className="bg-[#0F172A] text-white px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 shrink-0 print:hidden">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                        <FileText className="w-5 h-5 text-indigo-300" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <DialogTitle className="text-sm sm:text-base font-extrabold text-white leading-tight">
+                            {isSupplier
+                              ? "Supplier RFQ Requisition"
+                              : "Customer Sales Quotation"}
+                          </DialogTitle>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${isSupplier
+                              ? "bg-purple-500/25 text-purple-200 border border-purple-400/30"
+                              : "bg-emerald-500/25 text-emerald-200 border border-emerald-400/30"
+                              }`}
+                          >
+                            {isSupplier ? "SUPPLIER" : "CUSTOMER"}
+                          </span>
+                        </div>
+                        <DialogDescription className="text-[11px] text-slate-300 font-mono mt-0.5 truncate">
+                          {previewQuote.raw.quoteNo} • Issued:{" "}
+                          {fmtFullDate(previewQuote.raw.createdAt)}
+                        </DialogDescription>
+                      </div>
+                    </div>
 
-              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1">
-                <p className="text-[10px] font-bold uppercase text-slate-400">
-                  Items Summary ({previewQuote.rateLabel})
-                </p>
-                <p className="text-xs font-semibold text-slate-800 leading-relaxed">
-                  {previewQuote.cleanSummary || "Quotation items"}
-                </p>
-              </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          setPreviewQuote(null);
+                          handleConvert(previewQuote);
+                        }}
+                        className={`h-9 px-3.5 rounded-xl text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 ${isSupplier
+                          ? "bg-[#7C3AED] hover:bg-[#6D28D9]"
+                          : "bg-emerald-600 hover:bg-emerald-700"
+                          }`}
+                      >
+                        {isSupplier ? (
+                          <ShoppingBag className="w-3.5 h-3.5" />
+                        ) : (
+                          <ShoppingCart className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {isSupplier
+                            ? "Convert to Purchase"
+                            : "Convert to Sale"}
+                        </span>
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="h-9 px-3.5 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Print / Save PDF</span>
+                      </Button>
+                      <button
+                        type="button"
+                        aria-label="Close invoice preview"
+                        onClick={() => setPreviewQuote(null)}
+                        className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
 
-              <div className="flex items-center justify-between text-sm font-black pt-2 border-t border-slate-200">
-                <span>Grand Total</span>
-                <span className="text-[#DC2626] tabular-nums">
-                  {fmtBDT(previewQuote.raw.totalAmount)}
-                </span>
-              </div>
-            </div>
+                  {/* Scrollable White Invoice Sheet */}
+                  <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+                    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-8 space-y-6 text-xs">
+                      {/* Company Header */}
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-slate-200">
+                        <div className="flex items-start gap-3.5 min-w-0">
+                          <div className="w-12 h-12 rounded-xl bg-[#0F172A] text-white font-black text-base flex items-center justify-center shrink-0">
+                            AL
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="text-xl font-black text-[#DC2626] leading-none">
+                              AutoLab
+                            </h3>
+                            <p className="text-xs font-bold text-slate-800 mt-1">
+                              Automotive Parts &amp; Accessories Management
+                            </p>
+                            <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                              {branch?.address ||
+                                "47 Lalboru Super Market, R.N Road, Jashore"}{" "}
+                              | Phone: {branch?.phone || "01602047510"} | Email:
+                              autolabbd.admin@gmail.com
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="sm:text-right shrink-0 space-y-1">
+                          <h4 className="text-base sm:text-lg font-black text-slate-900 uppercase tracking-tight leading-tight">
+                            {isSupplier
+                              ? "PURCHASE INQUIRY / RFQ"
+                              : "SALES QUOTATION"}
+                          </h4>
+                          <p className="font-mono font-extrabold text-[#DC2626] text-xs">
+                            #{previewQuote.raw.quoteNo}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            Date:{" "}
+                            <strong className="text-slate-800">
+                              {fmtFullDate(previewQuote.raw.createdAt)}
+                            </strong>
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            Valid Until:{" "}
+                            <strong className="text-[#DC2626]">
+                              {fmtFullDate(previewQuote.raw.validUntil)}
+                            </strong>
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* 2-Column Info Cards */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-4 space-y-1.5">
+                          <div className="flex items-center justify-between border-b border-slate-200/80 pb-2 mb-2">
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                              {isSupplier
+                                ? "Supplier Information"
+                                : "Customer Information"}
+                            </span>
+                            {isSupplier ? (
+                              <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                            ) : (
+                              <User className="w-3.5 h-3.5 text-slate-400" />
+                            )}
+                          </div>
+                          <p className="text-sm font-black text-slate-900">
+                            {previewQuote.raw.customerName}
+                          </p>
+                          <p className="text-[11px] text-slate-600 font-mono">
+                            Phone: {previewQuote.raw.customerPhone || "—"}
+                          </p>
+                          <p className="text-[11px] text-slate-600">
+                            Address:{" "}
+                            {matchedParty?.address ||
+                              branch?.address ||
+                              "R.N Road, Jashore"}
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-4 space-y-1.5">
+                          <div className="flex items-center justify-between border-b border-slate-200/80 pb-2 mb-2">
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                              Quotation Info
+                            </span>
+                            <FileText className="w-3.5 h-3.5 text-slate-400" />
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-slate-500">Type:</span>
+                            <span className="font-bold text-slate-900">
+                              {isSupplier
+                                ? "Supplier RFQ Requisition"
+                                : `Customer Quote (${previewQuote.rateLabel})`}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-slate-500">Branch:</span>
+                            <span className="font-bold text-slate-900">
+                              {branchNameMap[previewQuote.raw.branchId] ||
+                                "Main Branch"}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pt-0.5">
+                            <span className="text-slate-500">Status:</span>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold uppercase ${STATUS_CLASSES[previewQuote.displayStatus]
+                                }`}
+                            >
+                              {previewQuote.displayStatus}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Items Table */}
+                      <div className="rounded-xl border border-slate-200 overflow-hidden">
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left border-collapse min-w-[600px]">
+                            <thead className="bg-slate-50 border-b border-slate-200">
+                              <tr className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">
+                                <th className="py-3 pl-4 pr-2 w-12">SL</th>
+                                <th className="py-3 px-2.5 w-32">Part NO</th>
+                                <th className="py-3 px-2.5">Product Name</th>
+                                <th className="py-3 px-2.5 w-28">Brand</th>
+                                <th className="py-3 px-2.5 text-right w-28">
+                                  {isSupplier ? "IC Rate" : "Unit Rate"}
+                                </th>
+                                <th className="py-3 pl-2.5 pr-4 text-right w-28">
+                                  Quantity
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 text-xs">
+                              {lineItems.map((item) => (
+                                <tr key={`${item.sl}-${item.title}`}>
+                                  <td className="py-3 pl-4 pr-2 text-slate-400 font-semibold tabular-nums">
+                                    {item.sl}
+                                  </td>
+                                  <td className="py-3 px-2.5">
+                                    <span className="inline-block px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-blue-700 font-mono text-[11px] font-bold">
+                                      {item.sku}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 px-2.5 font-semibold text-slate-900">
+                                    {item.title}
+                                  </td>
+                                  <td className="py-3 px-2.5">
+                                    <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold">
+                                      {item.brand}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 px-2.5 text-right font-semibold text-slate-800 tabular-nums">
+                                    {item.rate > 0 ? fmtBDT(item.rate) : "—"}
+                                  </td>
+                                  <td className="py-3 pl-2.5 pr-4 text-right font-extrabold text-slate-900 tabular-nums">
+                                    {item.qty} Pcs
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      {/* Terms & Totals Summary */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
+                        <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-4 space-y-1.5">
+                          <p className="font-extrabold text-slate-900">
+                            Terms &amp; Conditions:
+                          </p>
+                          {isSupplier ? (
+                            <ol className="text-[11px] text-slate-600 leading-relaxed space-y-1 list-decimal list-inside">
+                              <li>
+                                উল্লেখিত পণ্যসমূহ নির্ধারিত তারিখের মধ্যে সরবরাহের জন্য
+                                অনুরোধ করা যাচ্ছে।
+                              </li>
+                              <li>
+                                মানসম্মত পণ্য ও সঠিক পার্ট নম্বর যাচাই করে ডেলিভারি নিশ্চিত
+                                করুন।
+                              </li>
+                            </ol>
+                          ) : (
+                            <ol className="text-[11px] text-slate-600 leading-relaxed space-y-1 list-decimal list-inside">
+                              <li>
+                                এই কোটেশনটি উল্লেখিত মেয়াদ শেষ হওয়া পর্যন্ত কার্যকর থাকবে।
+                              </li>
+                              <li>
+                                স্টক ও বাজারমূল্যের পরিবর্তনের কারণে মূল্য সমন্বয় হতে পারে।
+                              </li>
+                            </ol>
+                          )}
+                        </div>
+
+                        <div className="rounded-xl border border-slate-200 p-4 flex flex-col justify-between gap-2.5">
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="text-slate-500">
+                                Total Products:
+                              </span>
+                              <span className="font-extrabold text-slate-900 tabular-nums">
+                                {lineItems.length}{" "}
+                                {lineItems.length === 1 ? "Item" : "Items"}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="text-slate-500">
+                                Estimated Grand Total:
+                              </span>
+                              <span className="font-extrabold text-[#DC2626] tabular-nums">
+                                {fmtBDT(previewQuote.raw.totalAmount)}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="rounded-xl bg-[#0F172A] text-white px-4 py-3 flex items-center justify-between">
+                            <span className="text-xs font-extrabold">
+                              Total Quantity:
+                            </span>
+                            <span className="text-sm font-black tabular-nums">
+                              {totalUnits} {totalUnits === 1 ? "Unit" : "Units"}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Signatures Footer */}
+                      <div className="flex items-center justify-between pt-8 text-[11px] font-bold text-slate-600">
+                        <div className="w-40 text-center border-t border-dashed border-slate-400 pt-2">
+                          Prepared By
+                        </div>
+                        <div className="w-44 text-center border-t border-dashed border-slate-400 pt-2">
+                          Authorized Signature
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              );
+            })()
           ) : null}
-
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => window.print()}
-              className="rounded-xl cursor-pointer"
-            >
-              <Printer className="w-4 h-4 mr-1.5" />
-              Print Quote
-            </Button>
-            <Button
-              type="button"
-              onClick={() => setPreviewQuote(null)}
-              className="rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white cursor-pointer"
-            >
-              Close
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -1351,10 +1665,11 @@ export function QuotationsView({
         <DialogContent className="sm:max-w-sm rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-base font-extrabold text-[#DC2626]">
-              Delete {deleteTarget?.raw.quoteNo}?
+              Delete Quotation?
+
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Remove this quotation from the current management table.
+              Are you sure you want to delete this quotation? This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
