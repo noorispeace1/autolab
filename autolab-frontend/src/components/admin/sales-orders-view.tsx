@@ -698,12 +698,30 @@ export function SalesOrdersView({
             onChange={(e) => setZoneFilter(e.target.value)}
             className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 cursor-pointer"
           >
-            <option value="ALL">All Zones (সকল জোন)</option>
-            {zones.map((z) => (
-              <option key={z._id} value={z._id}>
-                {z.name}
-              </option>
-            ))}
+            <option value="ALL">All Zones / Divisions (সকল জোন)</option>
+            {zones.some((z) => z.type === "DIVISION" || z.code.startsWith("DIV-")) ? (
+              <optgroup label="Bangladesh Divisions (বাংলাদেশ বিভাগসমূহ)">
+                {zones
+                  .filter((z) => z.type === "DIVISION" || z.code.startsWith("DIV-"))
+                  .map((z) => (
+                    <option key={z._id} value={z._id}>
+                      {z.name}
+                      {z.bnName ? ` — ${z.bnName}` : ""}
+                    </option>
+                  ))}
+              </optgroup>
+            ) : null}
+            {zones.some((z) => z.type !== "DIVISION" && !z.code.startsWith("DIV-")) ? (
+              <optgroup label="Custom Zones (কাস্টম জোন)">
+                {zones
+                  .filter((z) => z.type !== "DIVISION" && !z.code.startsWith("DIV-"))
+                  .map((z) => (
+                    <option key={z._id} value={z._id}>
+                      {z.name}
+                    </option>
+                  ))}
+              </optgroup>
+            ) : null}
           </select>
 
           <select

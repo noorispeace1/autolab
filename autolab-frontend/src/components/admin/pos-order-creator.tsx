@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -166,6 +166,38 @@ const isValidBdPhone = (phone: string) => {
   return /^01[3-9]\d{8}$/.test(digits);
 };
 
+function resolveZoneLocally(
+  address: string,
+  customZones: AdminZoneRecord[],
+  divisionZones: AdminZoneRecord[]
+): AdminZoneRecord | null {
+  const addr = address.trim().toLowerCase();
+  if (addr.length < 2) return null;
+
+  const ordered = [...customZones, ...divisionZones];
+  for (const zone of ordered) {
+    const districts = zone.districts
+      .split(",")
+      .map((d) => d.trim().toLowerCase())
+      .filter(Boolean);
+    const matchesDistrict = districts.some((d) => {
+      if (/^[a-z0-9.\s']+$/i.test(d)) {
+        const escaped = d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i").test(addr);
+      }
+      return addr.includes(d);
+    });
+    if (
+      matchesDistrict ||
+      addr.includes(zone.name.toLowerCase()) ||
+      (zone.bnName ? addr.includes(zone.bnName.toLowerCase()) : false)
+    ) {
+      return zone;
+    }
+  }
+  return null;
+}
+
 export function PosOrderCreator({
   branchId,
   branches,
@@ -233,8 +265,26 @@ export function PosOrderCreator({
   });
 
   const zonesQuery = useQuery({
-    queryKey: ["admin", "zones"],
-    queryFn: () => adminApi.getZones(),
+    queryKey: ["admin", "zones", "active"],
+    queryFn: () => adminApi.getZones({ activeOnly: true }),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  // Debounce shipping address before calling backend zone resolver
+  const [debouncedAddress, setDebouncedAddress] = useState("");
+  useEffect(() => {
+    const trimmed = shippingAddress.trim();
+    const timer = window.setTimeout(() => {
+      setDebouncedAddress(trimmed);
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [shippingAddress]);
+
+  const zoneResolveQuery = useQuery({
+    queryKey: ["admin", "zones", "resolve", debouncedAddress],
+    queryFn: () => adminApi.resolveZone(debouncedAddress),
+    enabled: selectedZoneId === "auto" && debouncedAddress.length >= 3,
+    staleTime: 60 * 1000,
   });
 
   const customersQuery = useQuery({
@@ -257,6 +307,22 @@ export function PosOrderCreator({
     [productsQuery.data]
   );
   const zones = useMemo(() => zonesQuery.data ?? [], [zonesQuery.data]);
+  const divisionZones = useMemo(
+    () => zones.filter((z) => z.type === "DIVISION" || z.code.startsWith("DIV-")),
+    [zones]
+  );
+  const customZones = useMemo(
+    () => zones.filter((z) => z.type !== "DIVISION" && !z.code.startsWith("DIV-")),
+    [zones]
+  );
+  const defaultDivisionZone = useMemo(
+    () =>
+      zones.find((z) => z.isDefault) ??
+      divisionZones[0] ??
+      zones[0] ??
+      null,
+    [zones, divisionZones]
+  );
   const customers = useMemo(
     () => customersQuery.data ?? [],
     [customersQuery.data]
@@ -321,27 +387,42 @@ export function PosOrderCreator({
     });
   }, [products, searchQuery, selectedCategory]);
 
-  // --- Auto-detect Regional Zone from Address ---
-  const detectedZone: AdminZoneRecord | null = useMemo(() => {
-    if (selectedZoneId !== "auto") {
-      return zones.find((z) => z._id === selectedZoneId) ?? null;
-    }
-    const addr = shippingAddress.trim().toLowerCase();
-    if (!addr) return null;
-    for (const zone of zones) {
-      const districts = zone.districts
-        .split(",")
-        .map((d) => d.trim().toLowerCase())
-        .filter(Boolean);
-      if (
-        districts.some((d) => addr.includes(d)) ||
-        addr.includes(zone.name.toLowerCase())
-      ) {
-        return zone;
-      }
-    }
-    return null;
-  }, [selectedZoneId, shippingAddress, zones]);
+  // --- Auto-detect Regional Zone (Bangladesh Divisions + Custom Zones) from backend ---
+  const resolvedZonePayload = zoneResolveQuery.data;
+  const trimmedAddress = shippingAddress.trim().toLowerCase();
+  let zoneResolution: {
+    zone: AdminZoneRecord | null;
+    matchedBy: "MANUAL" | "AUTO" | "DEFAULT";
+  };
+
+  if (selectedZoneId !== "auto") {
+    zoneResolution = {
+      zone: zones.find((z) => z._id === selectedZoneId) ?? null,
+      matchedBy: "MANUAL",
+    };
+  } else if (
+    trimmedAddress.length >= 3 &&
+    trimmedAddress === debouncedAddress.toLowerCase() &&
+    resolvedZonePayload
+  ) {
+    zoneResolution = resolvedZonePayload.zone
+      ? { zone: resolvedZonePayload.zone, matchedBy: "AUTO" }
+      : {
+          zone: resolvedZonePayload.defaultZone ?? defaultDivisionZone,
+          matchedBy: "DEFAULT",
+        };
+  } else {
+    const localMatch = resolveZoneLocally(
+      trimmedAddress,
+      customZones,
+      divisionZones
+    );
+    zoneResolution = localMatch
+      ? { zone: localMatch, matchedBy: "AUTO" }
+      : { zone: defaultDivisionZone, matchedBy: "DEFAULT" };
+  }
+
+  const detectedZone = zoneResolution.zone;
 
   // --- Smart Customer / Dealer Lookup by Phone ---
   const phoneMatches = useMemo(() => {
@@ -1653,11 +1734,11 @@ const handleAddCustomItem = (e: React.FormEvent) => {
               </div>
             </div>
 
-            {/* Regional Zone Dropdown */}
+            {/* Regional Zone Dropdown (Bangladesh Divisions + Custom Zones from backend) */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <label className="text-[11px] font-bold text-slate-700">
-                  Regional Zone (অঞ্চল / জোন)
+                  Regional Zone / Division (বাংলাদেশ বিভাগ / জোন)
                 </label>
                 {detectedZone && deliveryMode !== "counter" ? (
                   <button
@@ -1678,25 +1759,81 @@ const handleAddCustomItem = (e: React.FormEvent) => {
                 <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <select
                   value={selectedZoneId}
+                  disabled={zonesQuery.isPending}
                   onChange={(e) => {
                     const next = e.target.value;
                     setSelectedZoneId(next);
                     setDeliveryFeeOverride(null);
                     if (next === "auto") setUseZoneCharge(false);
                   }}
-                  className="w-full h-10 pl-9 pr-8 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-red-400 focus:ring-2 focus:ring-red-500/10 cursor-pointer"
+                  className="w-full h-10 pl-9 pr-8 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-red-400 focus:ring-2 focus:ring-red-500/10 disabled:opacity-60 cursor-pointer"
                 >
-                  <option value="auto">-- Auto-detect / Default Zone --</option>
-                  {zones.map((z) => (
-                    <option key={z._id} value={z._id}>
-                      {z.name} ({fmtPrice(z.deliveryCharge)})
-                    </option>
-                  ))}
+                  <option value="auto">
+                    {zonesQuery.isPending
+                      ? "Loading Bangladesh divisions..."
+                      : zoneResolution.matchedBy === "AUTO" && detectedZone
+                        ? `Auto-detect: ${detectedZone.name}${detectedZone.bnName ? ` (${detectedZone.bnName})` : ""}`
+                        : defaultDivisionZone
+                          ? `Auto-detect / Default (${defaultDivisionZone.name}${defaultDivisionZone.bnName ? ` — ${defaultDivisionZone.bnName}` : ""})`
+                          : "-- Auto-detect / Default Zone --"}
+                  </option>
+                  {divisionZones.length > 0 ? (
+                    <optgroup label="Bangladesh Divisions (বাংলাদেশ বিভাগসমূহ)">
+                      {divisionZones.map((z) => (
+                        <option key={z._id} value={z._id}>
+                          {z.name}
+                          {z.bnName ? ` — ${z.bnName}` : ""} ({fmtPrice(z.deliveryCharge)})
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
+                  {customZones.length > 0 ? (
+                    <optgroup label="Custom Zones (কাস্টম জোন)">
+                      {customZones.map((z) => (
+                        <option key={z._id} value={z._id}>
+                          {z.name}
+                          {z.bnName ? ` — ${z.bnName}` : ""} ({fmtPrice(z.deliveryCharge)})
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
                 </select>
               </div>
-              {detectedZone && selectedZoneId === "auto" ? (
-                <p className="text-[10px] text-emerald-700 font-medium">
-                  Auto-detected: {detectedZone.name} ({detectedZone.districts})
+              {zonesQuery.isError ? (
+                <p className="text-[10px] text-rose-600 font-medium flex items-center gap-1.5">
+                  <span>Failed to load zones from backend.</span>
+                  <button
+                    type="button"
+                    onClick={() => void zonesQuery.refetch()}
+                    className="underline font-bold cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                </p>
+              ) : selectedZoneId === "auto" && detectedZone ? (
+                <p
+                  className={`text-[10px] font-medium ${
+                    zoneResolution.matchedBy === "AUTO"
+                      ? "text-emerald-700"
+                      : "text-slate-500"
+                  }`}
+                >
+                  {zoneResolution.matchedBy === "AUTO" ? (
+                    <>
+                      Auto-detected: <span className="font-bold">{detectedZone.name}</span>
+                      {detectedZone.bnName ? ` (${detectedZone.bnName})` : ""} •{" "}
+                      {fmtPrice(detectedZone.deliveryCharge)}
+                    </>
+                  ) : (
+                    <>
+                      Default division:{" "}
+                      <span className="font-semibold text-slate-700">
+                        {detectedZone.name}
+                      </span>
+                      {detectedZone.bnName ? ` (${detectedZone.bnName})` : ""} — enter
+                      district in address to auto-detect
+                    </>
+                  )}
                 </p>
               ) : null}
             </div>

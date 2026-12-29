@@ -36,6 +36,8 @@ import type {
   StockAdjustmentType,
   SupplierReturnRecord,
   TierColor,
+  ZoneResolveResponse,
+  ZoneType,
 } from "@/types/admin";
 
 export const ADMIN_API_BASE =
@@ -362,12 +364,25 @@ export const adminApi = {
     });
   },
 
-  getZones() {
-    return request<AdminZoneRecord[]>("/zones");
+  getZones(params?: { type?: ZoneType; activeOnly?: boolean }) {
+    const qs = new URLSearchParams();
+    if (params?.type) qs.set("type", params.type);
+    if (params?.activeOnly) qs.set("activeOnly", "true");
+    return request<AdminZoneRecord[]>(
+      `/zones${qs.toString() ? `?${qs.toString()}` : ""}`
+    );
+  },
+  getBangladeshDivisions() {
+    return request<AdminZoneRecord[]>("/zones/divisions");
+  },
+  resolveZone(address: string) {
+    const qs = new URLSearchParams({ address });
+    return request<ZoneResolveResponse>(`/zones/resolve?${qs.toString()}`);
   },
   createZone(payload: {
     name: string;
     code: string;
+    bnName?: string;
     districts?: string;
     deliveryCharge?: number;
   }) {

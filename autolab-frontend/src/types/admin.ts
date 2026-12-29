@@ -259,13 +259,24 @@ export interface AdminSupplierRecord {
   isActive: boolean;
 }
 
+export type ZoneType = "DIVISION" | "CUSTOM";
+
 export interface AdminZoneRecord {
   _id: string;
   name: string;
+  bnName?: string;
   code: string;
   districts: string;
   deliveryCharge: number;
+  type?: ZoneType;
+  isDefault?: boolean;
   isActive: boolean;
+}
+
+export interface ZoneResolveResponse {
+  zone: AdminZoneRecord | null;
+  defaultZone: AdminZoneRecord;
+  matchedBy: "ADDRESS" | "DEFAULT";
 }
 
 
