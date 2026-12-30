@@ -716,6 +716,91 @@ export async function updateOrderStatus(
   return mem.orders[idx];
 }
 
+export async function recordOrderPayment(
+  orderId: string,
+  amount: number,
+  paymentMethod?: PaymentMethod
+) {
+  const safeAmount = Math.max(0, Number(amount || 0));
+  if (safeAmount <= 0) return null;
+
+  if (isDatabaseConnected()) {
+    return prisma.$transaction(async (tx) => {
+      const existing = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { items: true },
+      });
+      if (!existing) return null;
+
+      const currentDue = toNum(existing.dueAmount);
+      const applied = Math.min(safeAmount, currentDue > 0 ? currentDue : safeAmount);
+      const newPaid = toNum(existing.paidAmount) + applied;
+      const newDue = Math.max(0, toNum(existing.totalAmount) - newPaid);
+      const nextStatus =
+        newDue <= 0 &&
+        (existing.status === "PENDING" || existing.status === "PROCESSING")
+          ? "COMPLETED"
+          : existing.status;
+
+      const updated = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          paidAmount: newPaid,
+          dueAmount: newDue,
+          status: nextStatus,
+          ...(paymentMethod ? { paymentMethod } : {}),
+        },
+        include: { items: true },
+      });
+
+      return {
+        _id: updated.id,
+        orderNumber: updated.orderNumber,
+        branchId: updated.branchId,
+        customerName: updated.customerName,
+        customerPhone: updated.customerPhone,
+        channel: updated.channel,
+        paymentMethod: updated.paymentMethod,
+        items: updated.items.map((item) => ({
+          productId: item.productId,
+          title: item.title,
+          qty: item.qty,
+          unitPrice: toNum(item.unitPrice),
+          buyingPrice: toNum(item.buyingPrice),
+          total: toNum(item.total),
+        })),
+        subtotal: toNum(updated.subtotal),
+        discount: toNum(updated.discount),
+        totalAmount: toNum(updated.totalAmount),
+        paidAmount: toNum(updated.paidAmount),
+        dueAmount: toNum(updated.dueAmount),
+        profit: toNum(updated.profit),
+        status: updated.status,
+        createdAt: updated.createdAt.toISOString(),
+      };
+    });
+  }
+
+  const idx = mem.orders.findIndex((o) => o._id === orderId);
+  if (idx === -1) return null;
+  const order = mem.orders[idx];
+  const applied = Math.min(safeAmount, order.dueAmount > 0 ? order.dueAmount : safeAmount);
+  const newPaid = order.paidAmount + applied;
+  const newDue = Math.max(0, order.totalAmount - newPaid);
+  const nextStatus =
+    newDue <= 0 && (order.status === "PENDING" || order.status === "PROCESSING")
+      ? "COMPLETED"
+      : order.status;
+  mem.orders[idx] = {
+    ...order,
+    paidAmount: newPaid,
+    dueAmount: newDue,
+    status: nextStatus,
+    ...(paymentMethod ? { paymentMethod } : {}),
+  };
+  return mem.orders[idx];
+}
+
 export async function findOrderByIdOrNumber(
   idOrNumber: string
 ): Promise<SeedOrder | null> {

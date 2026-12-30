@@ -24,6 +24,7 @@ import {
   listQuotations,
   recordCustomerPayment,
   recordDealerPayment,
+  recordOrderPayment,
   updateOrderStatus,
   updateProduct,
   updateProductImage,
@@ -138,6 +139,21 @@ export async function updateOrderStatusHandler(req: Request, res: Response) {
   const orderId = String(req.params.id);
   const { status } = req.body;
   const updated = await updateOrderStatus(orderId, status);
+  if (!updated) {
+    res.status(404).json({ ok: false, message: "Order not found" });
+    return;
+  }
+  res.json({ ok: true, data: updated });
+}
+
+export async function payOrderHandler(req: Request, res: Response) {
+  const orderId = String(req.params.id);
+  const amount = Number(req.body?.amount || 0);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    res.status(400).json({ ok: false, message: "Payment amount must be greater than 0" });
+    return;
+  }
+  const updated = await recordOrderPayment(orderId, amount, req.body?.paymentMethod);
   if (!updated) {
     res.status(404).json({ ok: false, message: "Order not found" });
     return;

@@ -23,6 +23,7 @@ import {
   healthCheck,
   payCustomerHandler,
   payDealerHandler,
+  payOrderHandler,
   updateOrderStatusHandler,
   updateProductHandler,
   updateProductImageHandler,
@@ -91,6 +92,7 @@ apiRouter.get("/dashboard/overview", getDashboard);
 apiRouter.get("/orders", getOrdersHandler);
 apiRouter.post("/orders", createOrderHandler);
 apiRouter.patch("/orders/:id/status", updateOrderStatusHandler);
+apiRouter.post("/orders/:id/payment", payOrderHandler);
 
 apiRouter.get("/quotations", getQuotationsHandler);
 apiRouter.post("/quotations", createQuotationHandler);
