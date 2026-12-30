@@ -7,6 +7,7 @@ import {
   listInvestorApplications,
   updateInvestorApplicationStatus,
 } from "../services/investorStore";
+import { addNotification } from "../services/notificationStore";
 
 export async function applyInvestorHandler(req: Request, res: Response) {
   const body = req.body || {};
@@ -38,6 +39,14 @@ export async function applyInvestorHandler(req: Request, res: Response) {
   });
 
   res.status(201).json({ ok: true, data: created });
+  addNotification({
+    type: "INVESTOR",
+    audience: "ADMIN",
+    title: `New Investor Application (${created.referenceNo})`,
+    message: `${created.fullName} applied for ${created.plan} plan (৳${created.investmentAmount.toLocaleString("en-BD")}).`,
+    linkSection: "investors",
+    linkHref: "/admin",
+  });
 }
 
 export async function listInvestorsHandler(req: AdminRequest, res: Response) {
@@ -74,6 +83,22 @@ export async function updateInvestorStatusHandler(
     });
     return;
   }
+  addNotification({
+    type: "INVESTOR",
+    audience: "USER",
+    targetEmail: updated.email,
+    title: `Investor Application ${updated.status}`,
+    message: `Your application (${updated.referenceNo}) has been marked as ${updated.status}${updated.adminNote ? `: ${updated.adminNote}` : "."}`,
+    linkHref: "/user/dashboard",
+  });
+  addNotification({
+    type: "INVESTOR",
+    audience: "ADMIN",
+    title: `Investor ${updated.referenceNo} → ${updated.status}`,
+    message: `${updated.fullName}'s application updated by ${updated.reviewedBy}.`,
+    linkSection: "investors",
+    linkHref: "/admin",
+  });
   res.json({ ok: true, data: updated });
 }
 

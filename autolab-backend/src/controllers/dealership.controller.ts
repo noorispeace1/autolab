@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { addNotification } from "../services/notificationStore";
 import {
   bulkApplyProductCommission,
   createDealerOrder,
@@ -33,6 +34,14 @@ export async function getDealershipOverviewHandler(req: Request, res: Response) 
 
 export async function createManagedDealerHandler(req: Request, res: Response) {
   const data = createManagedDealer(req.body);
+  addNotification({
+    type: "DEALER",
+    audience: "ADMIN",
+    title: `New Dealer Added: ${data.shopName}`,
+    message: `${data.name} (${data.phone}) joined Zone ${data.zone} (${data.tier} tier).`,
+    linkSection: "dealers",
+    linkHref: "/admin",
+  });
   res.status(201).json({ ok: true, data });
 }
 
@@ -73,6 +82,14 @@ export async function createSettlementHandler(req: Request, res: Response) {
     res.status(404).json({ ok: false, message: "Dealer not found" });
     return;
   }
+  addNotification({
+    type: "SETTLEMENT",
+    audience: "ADMIN",
+    title: `New Dealer Settlement (${created.referenceNo})`,
+    message: `${created.dealerName} submitted ৳${created.amount.toLocaleString("en-BD")} via ${created.paymentMethod}.`,
+    linkSection: "dealer-ledger",
+    linkHref: "/admin",
+  });
   res.status(201).json({ ok: true, data: created });
 }
 
@@ -123,6 +140,14 @@ export async function createDealerOrderHandler(req: Request, res: Response) {
       .json({ ok: false, message: "At least one order item is required" });
     return;
   }
+  addNotification({
+    type: "ORDER",
+    audience: "ADMIN",
+    title: `New Dealer Order #${created.orderNumber}`,
+    message: `${created.dealerShopName} ordered ৳${created.netPayable.toLocaleString("en-BD")} (${created.items.length} item(s)).`,
+    linkSection: "dealer-orders",
+    linkHref: "/admin",
+  });
   res.status(201).json({ ok: true, data: created });
 }
 

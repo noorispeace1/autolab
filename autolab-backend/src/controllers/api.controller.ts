@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import type { Request, Response } from "express";
 import { env } from "../config/env";
 import { isDatabaseConnected } from "../config/database";
+import { addNotification } from "../services/notificationStore";
 import {
   createBranch,
   createCustomer,
@@ -132,6 +133,14 @@ export async function getOrdersHandler(req: Request, res: Response) {
 
 export async function createOrderHandler(req: Request, res: Response) {
   const created = await createOrder(req.body);
+  addNotification({
+    type: "ORDER",
+    audience: "ADMIN",
+    title: `New Order #${created.orderNumber}`,
+    message: `${created.customerName} placed an order of ৳${Number(created.totalAmount || 0).toLocaleString("en-BD")} (${created.channel.toUpperCase()}).`,
+    linkSection: "orders",
+    linkHref: "/admin",
+  });
   res.status(201).json({ ok: true, data: created });
 }
 
@@ -158,6 +167,14 @@ export async function payOrderHandler(req: Request, res: Response) {
     res.status(404).json({ ok: false, message: "Order not found" });
     return;
   }
+  addNotification({
+    type: "SETTLEMENT",
+    audience: "ADMIN",
+    title: `Order Payment Received`,
+    message: `৳${amount.toLocaleString("en-BD")} collected for order #${updated.orderNumber}.`,
+    linkSection: "orders",
+    linkHref: "/admin",
+  });
   res.json({ ok: true, data: updated });
 }
 
@@ -205,6 +222,14 @@ export async function getCustomersHandler(req: Request, res: Response) {
 
 export async function createCustomerHandler(req: Request, res: Response) {
   const created = await createCustomer(req.body);
+  addNotification({
+    type: "CUSTOMER",
+    audience: "ADMIN",
+    title: `New Customer Registered`,
+    message: `${created.name} (${created.phone || created.email || created.type}) joined AutoLab.`,
+    linkSection: "customers-all",
+    linkHref: "/admin",
+  });
   res.status(201).json({ ok: true, data: created });
 }
 
@@ -217,6 +242,24 @@ export async function payCustomerHandler(req: Request, res: Response) {
   if (!updated) {
     res.status(404).json({ ok: false, message: "Customer not found" });
     return;
+  }
+  addNotification({
+    type: "SETTLEMENT",
+    audience: "ADMIN",
+    title: `Customer Due Collected`,
+    message: `Collected ৳${Number(req.body?.amount || 0).toLocaleString("en-BD")} from ${updated.name}.`,
+    linkSection: "customers-all",
+    linkHref: "/admin",
+  });
+  if (updated.email) {
+    addNotification({
+      type: "SETTLEMENT",
+      audience: "USER",
+      targetEmail: updated.email,
+      title: `Payment Confirmed`,
+      message: `We received your payment of ৳${Number(req.body?.amount || 0).toLocaleString("en-BD")}. Remaining due: ৳${Number(updated.dueAmount || 0).toLocaleString("en-BD")}.`,
+      linkHref: "/user/dashboard",
+    });
   }
   res.json({ ok: true, data: updated });
 }
@@ -232,6 +275,15 @@ export async function getProductsHandler(req: Request, res: Response) {
 
 export async function createProductHandler(req: Request, res: Response) {
   const created = await createProduct(req.body);
+  // Broadcast new product notification to BOTH Admins and all Customers!
+  addNotification({
+    type: "PRODUCT",
+    audience: "ALL",
+    title: `New Product Added: ${created.title}`,
+    message: `${created.brand || "AutoLab"} • Price ৳${Number(created.sellingPrice || 0).toLocaleString("en-BD")} • Now available in stock (${created.stock} pcs).`,
+    linkSection: "products",
+    linkHref: "/#featured",
+  });
   res.status(201).json({ ok: true, data: created });
 }
 

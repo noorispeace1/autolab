@@ -90,6 +90,13 @@ import {
   updateInvestorStatusHandler,
 } from "../controllers/investor.controller";
 import { requireAdmin } from "../middleware/requireAdmin";
+import {
+  createNotificationHandler,
+  deleteNotificationHandler,
+  getNotificationsHandler,
+  markAllReadHandler,
+  markNotificationReadHandler,
+} from "../controllers/notification.controller";
 
 export const apiRouter = Router();
 
@@ -204,3 +211,10 @@ apiRouter.get("/investors", requireAdmin, listInvestorsHandler);
 apiRouter.get("/investors/:id", requireAdmin, getInvestorByIdHandler);
 apiRouter.patch("/investors/:id/status", requireAdmin, updateInvestorStatusHandler);
 apiRouter.delete("/investors/:id", requireAdmin, deleteInvestorHandler);
+
+// Real-time Per-User & Role-Based Notifications
+apiRouter.get("/notifications", getNotificationsHandler);
+apiRouter.post("/notifications", createNotificationHandler);
+apiRouter.patch("/notifications/read-all", markAllReadHandler);
+apiRouter.patch("/notifications/:id/read", markNotificationReadHandler);
+apiRouter.delete("/notifications/:id", deleteNotificationHandler);
