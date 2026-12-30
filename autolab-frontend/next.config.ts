@@ -17,11 +17,6 @@ const nextConfig: NextConfig = {
         destination: "/auth/register",
         permanent: false,
       },
-      {
-        source: "/dashboard",
-        destination: "/admin",
-        permanent: false,
-      },
     ];
   },
   images: {

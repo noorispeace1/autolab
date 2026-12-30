@@ -41,6 +41,7 @@ import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { useStore } from "@/context/store-context";
 import { resolveImageUrl } from "@/lib/image-utils";
+import { isAdminSession } from "@/lib/role-utils";
 import type { Category, SiteSettings } from "@/types/catalog";
 
 interface HamburgerDrawerProps {
@@ -98,24 +99,31 @@ export function HamburgerMenuDrawer({
     (s) => s.platform.toLowerCase() === "whatsapp"
   );
 
+  const isAdmin = isAdminSession(user);
+
   const navLinks = [
     {
       href: "/",
       label: lang === "bn" ? "হোম পেইজ" : "Home",
       icon: Home,
     },
-    {
-      href: "/user/dashboard",
-      label: lang === "bn" ? "আমার ড্যাশবোর্ড" : "My Dashboard",
-      icon: User,
-      badge: "NEW",
-    },
-    {
-      href: "/admin",
-      label: lang === "bn" ? "অ্যাডমিন ড্যাশবোর্ড" : "Admin Dashboard",
-      icon: Layers,
-      badge: "ADMIN",
-    },
+    ...(isAdmin
+      ? [
+          {
+            href: "/admin",
+            label: lang === "bn" ? "অ্যাডমিন ড্যাশবোর্ড" : "Admin Dashboard",
+            icon: Layers,
+            badge: "ADMIN",
+          },
+        ]
+      : [
+          {
+            href: "/user/dashboard",
+            label: lang === "bn" ? "আমার ড্যাশবোর্ড" : "My Dashboard",
+            icon: User,
+            badge: "USER",
+          },
+        ]),
     {
       href: "/#categories",
       label: lang === "bn" ? "সকল ক্যাটাগরি" : "Shop by Categories",

@@ -73,6 +73,7 @@ import { StockTransfersView } from "@/components/admin/stock-transfers-view";
 import { SuppliersManagementView } from "@/components/admin/suppliers-management-view";
 import { PurchasesManagementView } from "@/components/admin/purchases-management-view";
 import { adminApi, setStoredAdminToken } from "@/lib/admin-api";
+import { isAdminSession } from "@/lib/role-utils";
 import { useStore } from "@/context/store-context";
 import type {
   AdminSectionKey,
@@ -189,7 +190,7 @@ const formatMoney = (value: number) =>
 export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { logoutUser } = useStore();
+  const { user, authLoading, logoutUser } = useStore();
   const [activeSection, setActiveSection] =
     useState<AdminSectionKey>("dashboard");
   const [sectionSwitching, setSectionSwitching] = useState(false);
@@ -210,6 +211,15 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
       }
     };
   }, []);
+
+  // Role guard: if a logged-in regular (non-admin) user opens /admin, redirect to /user/dashboard
+  React.useEffect(() => {
+    if (authLoading) return;
+    if (user && !isAdminSession(user)) {
+      toast.info("Redirected to your customer dashboard.");
+      router.replace("/user/dashboard");
+    }
+  }, [authLoading, router, user]);
 
   const activeSectionLabel = React.useMemo(() => {
     if (activeSection === "dashboard") return "Dashboard";

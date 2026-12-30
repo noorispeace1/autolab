@@ -30,6 +30,7 @@ import {
 import { CartSheet } from "@/components/layout/cart-sheet";
 import { useStore } from "@/context/store-context";
 import { API_BASE_URL, resolveImageUrl } from "@/lib/image-utils";
+import { getDashboardHref, isAdminSession } from "@/lib/role-utils";
 import type { Category, Product, SiteSettings } from "@/types/catalog";
 
 interface NavbarProps {
@@ -64,6 +65,8 @@ export function Navbar({
     user,
     logoutUser,
   } = useStore();
+  const dashboardHref = getDashboardHref(user);
+  const isAdmin = isAdminSession(user);
   const [scrolled, setScrolled] = useState(false);
   const [placeholderIdx, setPlaceholderIdx] = useState(0);
   const [query, setQuery] = useState("");
@@ -259,9 +262,9 @@ export function Navbar({
         }`}
       >
         <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-1.5 sm:gap-3 lg:gap-5 h-14 sm:h-16 lg:h-[74px]">
-            {/* Left: Mobile Hamburger + AutoLab Logo */}
-            <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
+          <div className="flex items-center justify-between gap-2 sm:gap-3 lg:gap-4 h-14 sm:h-16 lg:h-[74px]">
+            {/* Left: Mobile Hamburger + AutoLab Logo (tightly grouped) */}
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
               <HamburgerMenuDrawer
                 categories={categories}
                 settings={settings}
@@ -274,27 +277,32 @@ export function Navbar({
                 aria-label="AutoLab Home"
                 className="flex items-center shrink-0 py-1"
               >
-                <div className="relative h-8 sm:h-11 lg:h-12 w-24 sm:w-36 lg:w-40 overflow-hidden rounded-sm">
+                <div className="relative h-9 sm:h-10 lg:h-11 w-[72px] sm:w-[82px] lg:w-[88px] overflow-hidden rounded-sm">
                   <Image
                     src={settings.logoUrl}
                     alt={settings.siteName}
                     fill
                     preload
-                    sizes="(max-width: 640px) 96px, (max-width: 1024px) 144px, 160px"
-                    className="object-contain object-left"
+                    sizes="(max-width: 640px) 72px, (max-width: 1024px) 82px, 88px"
+                    className="object-contain object-center"
                   />
                 </div>
               </Link>
             </div>
 
-            {/* Center: Desktop Dashboard Link + Hamburger Categories Mega-Menu + Search Bar */}
+            {/* Center: Role-Based Dashboard Link + Hamburger Categories Mega-Menu + Search Bar */}
             <div
               ref={desktopSearchRef}
-              className="hidden lg:flex items-center gap-2.5 flex-1 max-w-3xl min-w-0"
+              className="hidden lg:flex items-center gap-2 flex-1 min-w-0"
             >
               <Link
-                href="/user/dashboard"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-neutral-700 hover:text-red-600 hover:bg-red-50 transition whitespace-nowrap shrink-0"
+                href={dashboardHref}
+                title={
+                  isAdmin
+                    ? "Open Admin Dashboard"
+                    : "Open My Customer Dashboard"
+                }
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-semibold text-neutral-800 hover:text-red-600 hover:bg-red-50 transition whitespace-nowrap shrink-0"
               >
                 <LayoutDashboard className="w-4 h-4 text-red-500" />
                 <span>{lang === "bn" ? "ড্যাশবোর্ড" : "Dashboard"}</span>
