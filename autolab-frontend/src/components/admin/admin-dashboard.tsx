@@ -49,6 +49,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { AutoLabSpinner, Spinner } from "@/components/ui/spinner";
 import { useRouter } from "next/navigation";
 import { SalesPurchaseChart } from "@/components/admin/sales-purchase-chart";
 import { AdminSectionViews } from "@/components/admin/admin-section-views";
@@ -475,30 +476,40 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
 
         {/* Main Workspace */}
         <main className="flex-1 p-3.5 sm:p-6 space-y-5 max-w-[1440px] w-full mx-auto">
-          {/* Backend Connection Notice if Express isn't running */}
+          {/* Backend Connection Notice if Express isn't reachable */}
           {apiError ? (
-            <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs sm:text-sm text-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+            <div className="rounded-2xl bg-red-50/90 border border-red-200 px-4 py-3.5 text-xs sm:text-sm text-red-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4.5 h-4.5 shrink-0 mt-0.5 text-[#DC2626]" />
                 <div>
-                  <span className="font-bold">Express Backend Offline:</span>{" "}
-                  {apiError}. Start{" "}
-                  <code className="px-1.5 py-0.5 bg-amber-100 rounded font-mono text-xs">
-                    cd autolab-backend &amp;&amp; npm run dev
-                  </code>
+                  <span className="font-extrabold">ব্যাকএন্ড সংযোগ ব্যর্থ:</span>{" "}
+                  <span className="text-red-800">{apiError}</span>
+                  <p className="text-[11px] text-red-600/90 mt-0.5">
+                    সার্ভার রানিং আছে কি না এবং ইন্টারনেট কানেকশন চেক করে আবার চেষ্টা করুন।
+                  </p>
                 </div>
               </div>
               <button
                 type="button"
+                disabled={loading}
                 onClick={fetchOverview}
-                className="px-3 py-1 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 shrink-0 cursor-pointer self-start sm:self-auto"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] disabled:opacity-60 text-white text-xs font-bold shrink-0 cursor-pointer self-start sm:self-auto transition"
               >
-                Retry Connection
+                {loading ? <Spinner size="xs" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                <span>{loading ? "চেষ্টা চলছে..." : "আবার চেষ্টা করুন"}</span>
               </button>
             </div>
           ) : null}
 
-          {activeSection === "dashboard" ? (
+          {activeSection === "dashboard" && loading && !overview ? (
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs py-16">
+              <AutoLabSpinner
+                size="lg"
+                label="ড্যাশবোর্ড ডেটা লোড হচ্ছে..."
+                sublabel="সেলস, স্টক ও অর্ডার পরিসংখ্যান আনা হচ্ছে"
+              />
+            </div>
+          ) : activeSection === "dashboard" ? (
             <>
               {/* Dashboard Overview Header Card */}
               <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.03)] px-4 sm:px-6 py-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4">

@@ -26,6 +26,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AutoLabSpinner } from "@/components/ui/spinner";
 import { adminApi } from "@/lib/admin-api";
 import type {
   AdminProduct,
@@ -476,8 +477,11 @@ export function DealerSettings() {
 
           {/* 4-Column Tier Grid */}
           {settingsQuery.isLoading ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-400">
-              টায়ার তথ্য লোড হচ্ছে...
+            <div className="bg-white rounded-2xl border border-slate-200 p-10">
+              <AutoLabSpinner
+                size="md"
+                label="টায়ার তথ্য লোড হচ্ছে..."
+              />
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -676,11 +680,11 @@ export function DealerSettings() {
                 <tbody className="divide-y divide-slate-100">
                   {productsQuery.isLoading ? (
                     <tr>
-                      <td
-                        colSpan={7}
-                        className="px-4 py-12 text-center text-slate-400"
-                      >
-                        পণ্য তালিকা লোড হচ্ছে...
+                      <td colSpan={7} className="px-4 py-12 text-center">
+                        <AutoLabSpinner
+                          size="sm"
+                          label="পণ্য তালিকা লোড হচ্ছে..."
+                        />
                       </td>
                     </tr>
                   ) : filteredProducts.length === 0 ? (

@@ -31,6 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AutoLabSpinner } from "@/components/ui/spinner";
 import { adminApi } from "@/lib/admin-api";
 import type { AdminCustomer } from "@/types/admin";
 
@@ -532,8 +533,11 @@ export function CustomerManagement({
       {/* Customer Ledger Cards List */}
       <div className="space-y-2.5">
         {customersQuery.isLoading ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-400">
-            গ্রাহকদের তালিকা লোড হচ্ছে...
+          <div className="bg-white rounded-2xl border border-slate-200 p-10">
+            <AutoLabSpinner
+              size="md"
+              label="গ্রাহকদের তালিকা লোড হচ্ছে..."
+            />
           </div>
         ) : displayedRows.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-xs font-medium text-slate-400">

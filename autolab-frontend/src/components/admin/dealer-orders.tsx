@@ -31,6 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AutoLabSpinner, Spinner } from "@/components/ui/spinner";
 import { adminApi } from "@/lib/admin-api";
 import type {
   AdminProduct,
@@ -549,11 +550,11 @@ export function DealerOrders({ onDataChanged }: DealerOrdersProps) {
             <tbody className="divide-y divide-slate-100">
               {ordersQuery.isLoading ? (
                 <tr>
-                  <td
-                    colSpan={7}
-                    className="px-4 py-12 text-center text-xs text-slate-400"
-                  >
-                    অর্ডার লোড হচ্ছে...
+                  <td colSpan={7} className="px-4 py-12 text-center">
+                    <AutoLabSpinner
+                      size="sm"
+                      label="অর্ডার লোড হচ্ছে..."
+                    />
                   </td>
                 </tr>
               ) : orders.length === 0 ? (
@@ -874,8 +875,9 @@ export function DealerOrders({ onDataChanged }: DealerOrdersProps) {
                 {productDropdownOpen && (
                   <div className="max-h-52 overflow-y-auto rounded-xl bg-white border border-slate-200 shadow-lg divide-y divide-slate-100">
                     {productsQuery.isLoading ? (
-                      <div className="px-3.5 py-4 text-center text-xs text-slate-400">
-                        ইনভেন্টরি লোড হচ্ছে...
+                      <div className="px-3.5 py-4 flex items-center justify-center gap-2 text-xs text-slate-500">
+                        <Spinner size="sm" className="text-[#DC2626]" />
+                        <span>ইনভেন্টরি লোড হচ্ছে...</span>
                       </div>
                     ) : inventoryMatches.length === 0 ? (
                       <div className="px-3.5 py-4 text-center text-xs text-slate-400">

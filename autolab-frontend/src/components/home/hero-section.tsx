@@ -13,17 +13,21 @@ interface HeroSectionProps {
 }
 
 export function HeroSection({ heroBanners, sideBanners }: HeroSectionProps) {
+  const carouselSlides =
+    heroBanners.length > 1
+      ? heroBanners
+      : [...heroBanners, ...sideBanners].filter(Boolean);
   const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
-    if (heroBanners.length <= 1 || paused) return;
+    if (carouselSlides.length <= 1 || paused) return;
     const timer = setInterval(() => {
-      setCurrent((prev) => (prev + 1) % heroBanners.length);
-    }, 3500);
+      setCurrent((prev) => (prev + 1) % carouselSlides.length);
+    }, 2000);
     return () => clearInterval(timer);
-  }, [heroBanners.length, paused]);
+  }, [carouselSlides.length, paused]);
 
   const formatSideLabel = (banner: Banner) => {
     if (banner.title && banner.title.trim()) return banner.title;
@@ -43,20 +47,22 @@ export function HeroSection({ heroBanners, sideBanners }: HeroSectionProps) {
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     setPaused(false);
-    if (touchStartX.current === null || heroBanners.length <= 1) return;
+    if (touchStartX.current === null || carouselSlides.length <= 1) return;
     const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
     const delta = touchStartX.current - endX;
     if (Math.abs(delta) > 40) {
       if (delta > 0) {
-        setCurrent((prev) => (prev + 1) % heroBanners.length);
+        setCurrent((prev) => (prev + 1) % carouselSlides.length);
       } else {
         setCurrent(
-          (prev) => (prev - 1 + heroBanners.length) % heroBanners.length
+          (prev) => (prev - 1 + carouselSlides.length) % carouselSlides.length
         );
       }
     }
     touchStartX.current = null;
   };
+
+  const safeCurrent = current % Math.max(1, carouselSlides.length);
 
   return (
     <section
@@ -64,7 +70,7 @@ export function HeroSection({ heroBanners, sideBanners }: HeroSectionProps) {
       className="w-full px-3 sm:px-0 pt-3 sm:pt-0"
     >
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] xl:grid-cols-[1fr_350px] gap-2.5 sm:gap-3.5 lg:gap-4 items-stretch">
-        {/* Main Hero Carousel with Touch Swipe */}
+        {/* Main Hero Carousel with Touch Swipe (Auto-slides every 2s) */}
         <div
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
@@ -72,8 +78,8 @@ export function HeroSection({ heroBanners, sideBanners }: HeroSectionProps) {
           onTouchEnd={handleTouchEnd}
           className="relative w-full aspect-[16/9] sm:aspect-[21/9] lg:aspect-auto lg:h-[360px] xl:h-[395px] rounded-xl sm:rounded-2xl overflow-hidden bg-neutral-950 shadow-xs group select-none"
         >
-          {heroBanners.map((banner, index) => {
-            const isActive = index === current;
+          {carouselSlides.map((banner, index) => {
+            const isActive = index === safeCurrent;
             const imgUrl = resolveImageUrl(banner.image);
             const targetHref = banner.categorySlug
               ? `/?category=${encodeURIComponent(banner.categorySlug)}#featured`
@@ -85,7 +91,7 @@ export function HeroSection({ heroBanners, sideBanners }: HeroSectionProps) {
                 href={targetHref}
                 aria-hidden={!isActive}
                 tabIndex={isActive ? 0 : -1}
-                className={`absolute inset-0 block transition-opacity duration-700 ease-in-out ${
+                className={`absolute inset-0 block transition-opacity duration-500 ease-in-out ${
                   isActive
                     ? "opacity-100 z-10"
                     : "opacity-0 z-0 pointer-events-none"
@@ -104,14 +110,14 @@ export function HeroSection({ heroBanners, sideBanners }: HeroSectionProps) {
           })}
 
           {/* Prev / Next Controls */}
-          {heroBanners.length > 1 ? (
+          {carouselSlides.length > 1 ? (
             <>
               <button
                 type="button"
                 onClick={() =>
                   setCurrent(
                     (prev) =>
-                      (prev - 1 + heroBanners.length) % heroBanners.length
+                      (prev - 1 + carouselSlides.length) % carouselSlides.length
                   )
                 }
                 aria-label="Previous banner"
@@ -122,7 +128,7 @@ export function HeroSection({ heroBanners, sideBanners }: HeroSectionProps) {
               <button
                 type="button"
                 onClick={() =>
-                  setCurrent((prev) => (prev + 1) % heroBanners.length)
+                  setCurrent((prev) => (prev + 1) % carouselSlides.length)
                 }
                 aria-label="Next banner"
                 className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/40 hover:bg-black/70 text-white items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer backdrop-blur-xs"
@@ -132,14 +138,14 @@ export function HeroSection({ heroBanners, sideBanners }: HeroSectionProps) {
 
               {/* Indicator Dots */}
               <div className="absolute bottom-2.5 sm:bottom-3 right-3 sm:right-4 z-20 flex items-center gap-1.5">
-                {heroBanners.map((b, idx) => (
+                {carouselSlides.map((b, idx) => (
                   <button
                     key={b._id || idx}
                     type="button"
                     aria-label={`Slide ${idx + 1}`}
                     onClick={() => setCurrent(idx)}
                     className={`h-1.5 sm:h-2 rounded-full transition-all cursor-pointer ${
-                      idx === current
+                      idx === safeCurrent
                         ? "w-4 sm:w-5 bg-red-600"
                         : "w-1.5 sm:w-2 bg-white/65 hover:bg-white"
                     }`}
