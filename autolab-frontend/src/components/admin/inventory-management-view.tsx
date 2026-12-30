@@ -25,6 +25,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { adminApi } from "@/lib/admin-api";
+import {
+  TablePagination,
+  usePagination,
+} from "@/components/admin/table-pagination";
 import type { AdminBranch, AdminProduct } from "@/types/admin";
 
 interface InventoryManagementViewProps {
@@ -141,6 +145,8 @@ export function InventoryManagementView({
     const next = Math.max(0, p.stock + delta);
     stockMutation.mutate({ id: p._id, stock: next });
   };
+
+  const pagination = usePagination(filteredProducts, 10);
 
   return (
     <div className="space-y-4">
@@ -359,7 +365,7 @@ export function InventoryManagementView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {filteredProducts.map((p) => {
+                {pagination.paginatedItems.map((p) => {
                   const st = getStockStatus(p);
                   return (
                     <tr key={p._id} className="hover:bg-slate-50/70">
@@ -437,6 +443,17 @@ export function InventoryManagementView({
           </div>
         )}
       </section>
+
+      {!productsQuery.isPending && filteredProducts.length > 0 ? (
+        <TablePagination
+          currentPage={pagination.currentPage}
+          pageSize={pagination.pageSize}
+          totalItems={pagination.totalItems}
+          onPageChange={pagination.setCurrentPage}
+          onPageSizeChange={pagination.setPageSize}
+          itemLabel="products"
+        />
+      ) : null}
 
       {/* Adjust Stock Modal */}
       <Dialog

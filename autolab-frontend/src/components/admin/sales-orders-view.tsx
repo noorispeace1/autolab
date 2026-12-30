@@ -44,6 +44,10 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { adminApi } from "@/lib/admin-api";
+import {
+  TablePagination,
+  usePagination,
+} from "@/components/admin/table-pagination";
 import { SalesInvoiceDialog } from "@/components/admin/sales-invoice-dialog";
 import type { AdminBranch, AdminOrder } from "@/types/admin";
 
@@ -375,6 +379,8 @@ export function SalesOrdersView({
     endDate,
     searchQuery,
   ]);
+
+  const pagination = usePagination(filteredOrders, 10);
 
   // --- Mutations ---
   const statusMutation = useMutation({
@@ -877,7 +883,7 @@ export function SalesOrdersView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {filteredOrders.map((order, idx) => {
+                {pagination.paginatedItems.map((order, idx) => {
                   const chMeta =
                     CHANNEL_META[order.channel] ?? CHANNEL_META.pos;
                   const ChIcon = chMeta.icon;
@@ -1063,8 +1069,22 @@ export function SalesOrdersView({
           </div>
         )}
 
-        {/* Table Footer Count */}
+        {/* Pagination */}
         {!ordersQuery.isPending && filteredOrders.length > 0 ? (
+          <div className="p-3 border-t border-slate-100 bg-slate-50/30">
+            <TablePagination
+              currentPage={pagination.currentPage}
+              pageSize={pagination.pageSize}
+              totalItems={pagination.totalItems}
+              onPageChange={pagination.setCurrentPage}
+              onPageSizeChange={pagination.setPageSize}
+              itemLabel="orders"
+            />
+          </div>
+        ) : null}
+
+        {/* Table Footer Count */}
+        {false && !ordersQuery.isPending && filteredOrders.length > 0 ? (
           <div className="px-4 sm:px-5 py-3 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 font-medium">
             <span>
               Showing <strong className="text-slate-900">{filteredOrders.length}</strong>{" "}
