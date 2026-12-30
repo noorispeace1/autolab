@@ -4,7 +4,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  ChevronDown,
   ChevronRight,
+  LayoutGrid,
   Loader2,
   Minus,
   PackageSearch,
@@ -31,12 +33,14 @@ import {
   normalizeProductItem,
   resolveImageUrl,
 } from "@/lib/image-utils";
-import type { Product } from "@/types/catalog";
+import type { Category, Product } from "@/types/catalog";
 
 const PAGE_SIZE = 8;
 
 interface ProductGridSectionProps {
   products: Product[];
+  categories?: Category[];
+  selectedCategory?: string;
   totalProducts?: number;
   activeFilterLabel?: string | null;
 }
@@ -63,6 +67,8 @@ function buildPageNumbers(current: number, totalPages: number): Array<number | "
 
 export function ProductGridSection({
   products,
+  categories = [],
+  selectedCategory: initialCategory = "",
   totalProducts,
   activeFilterLabel,
 }: ProductGridSectionProps) {
@@ -70,6 +76,9 @@ export function ProductGridSection({
   const sectionRef = useRef<HTMLElement>(null);
 
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [selectedCategory, setSelectedCategory] = useState(
+    initialCategory || "ALL"
+  );
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -97,11 +106,52 @@ export function ProductGridSection({
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  const effectiveQuery = debouncedSearch || activeFilterLabel || "";
-  const shouldFetchRemote = currentPage > 1 || debouncedSearch.length > 0;
-  const requestKey = `${currentPage}::${effectiveQuery}`;
+  // Unique active category options for dropdown
+  const categoryOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const opts: Array<{ value: string; label: string }> = [];
 
-  // Fetch paginated / searched products from live API when user searches or navigates pages
+    for (const cat of categories) {
+      if (cat.status === "HIDDEN") continue;
+      if (typeof cat.level === "number" && cat.level > 0) continue;
+      const val = (cat.slug || cat.title).trim();
+      const label = (cat.title || cat.name || cat.slug).trim();
+      if (!val || seen.has(val.toLowerCase())) continue;
+      seen.add(val.toLowerCase());
+      opts.push({ value: val, label });
+    }
+
+    // Fallback: collect from product categorySlug if categories list wasn't provided
+    if (opts.length === 0) {
+      for (const p of products) {
+        const val = (p.categorySlug || "").trim();
+        if (!val || seen.has(val.toLowerCase())) continue;
+        seen.add(val.toLowerCase());
+        opts.push({
+          value: val,
+          label: val.replace(/-/g, " ").toUpperCase(),
+        });
+      }
+    }
+
+    return opts;
+  }, [categories, products]);
+
+  const activeCategoryLabel = useMemo(() => {
+    if (selectedCategory === "ALL") return null;
+    return (
+      categoryOptions.find((c) => c.value === selectedCategory)?.label ||
+      selectedCategory
+    );
+  }, [categoryOptions, selectedCategory]);
+
+  const isCategoryFiltered = selectedCategory !== "ALL";
+  const effectiveQuery = debouncedSearch || activeFilterLabel || "";
+  const shouldFetchRemote =
+    currentPage > 1 || debouncedSearch.length > 0 || isCategoryFiltered;
+  const requestKey = `${currentPage}::${selectedCategory}::${effectiveQuery}`;
+
+  // Fetch paginated / searched / category-filtered products from live API
   useEffect(() => {
     if (!shouldFetchRemote) return;
 
@@ -113,6 +163,9 @@ export function ProductGridSection({
           page: String(currentPage),
           limit: String(PAGE_SIZE),
         });
+        if (isCategoryFiltered) {
+          params.set("category", selectedCategory);
+        }
         if (effectiveQuery) {
           params.set("q", effectiveQuery);
         }
@@ -161,19 +214,43 @@ export function ProductGridSection({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [currentPage, effectiveQuery, requestKey, shouldFetchRemote]);
+  }, [
+    currentPage,
+    effectiveQuery,
+    isCategoryFiltered,
+    requestKey,
+    selectedCategory,
+    shouldFetchRemote,
+  ]);
 
-  // Local filtered fallback so instant search & offline browsing always feel snappy
+  // Local filtered fallback so instant category/search browsing always feels snappy
   const localFiltered = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    if (!q) return products;
-    return products.filter(
-      (p) =>
+    const catSlug = selectedCategory.toLowerCase();
+    const catText = (activeCategoryLabel || "").toLowerCase();
+
+    return products.filter((p) => {
+      if (isCategoryFiltered) {
+        const matchesCat =
+          p.categorySlug?.toLowerCase() === catSlug ||
+          p.title.toLowerCase().includes(catText) ||
+          p.title.toLowerCase().includes(catSlug.replace(/-/g, " "));
+        if (!matchesCat) return false;
+      }
+      if (!q) return true;
+      return (
         p.title.toLowerCase().includes(q) ||
         (p.brand && p.brand.toLowerCase().includes(q)) ||
         (p.partNumber && p.partNumber.toLowerCase().includes(q))
-    );
-  }, [products, searchTerm]);
+      );
+    });
+  }, [
+    activeCategoryLabel,
+    isCategoryFiltered,
+    products,
+    searchTerm,
+    selectedCategory,
+  ]);
 
   const usingFreshRemote =
     shouldFetchRemote && remotePageData && remotePageData.key === requestKey;
@@ -182,12 +259,13 @@ export function ProductGridSection({
     if (usingFreshRemote) {
       return remotePageData.total;
     }
-    if (searchTerm.trim() || activeFilterLabel) {
+    if (searchTerm.trim() || isCategoryFiltered || activeFilterLabel) {
       return localFiltered.length;
     }
     return Math.max(totalProducts ?? products.length, products.length);
   }, [
     activeFilterLabel,
+    isCategoryFiltered,
     localFiltered.length,
     products.length,
     remotePageData,
@@ -236,7 +314,19 @@ export function ProductGridSection({
                 ? "⭐ জনপ্রিয় ও ফিচার্ড পণ্য"
                 : "⭐ Top Rated & Featured"}
             </h2>
-            {activeFilterLabel ? (
+            {activeCategoryLabel ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategory("ALL");
+                  setCurrentPage(1);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-50 text-red-600 border border-red-200 text-xs font-semibold hover:bg-red-100 transition cursor-pointer"
+              >
+                <span>{activeCategoryLabel}</span>
+                <X className="w-3.5 h-3.5" />
+              </button>
+            ) : activeFilterLabel ? (
               <Link
                 href="/#featured"
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-50 text-red-600 border border-red-200 text-xs font-semibold hover:bg-red-100 transition"
@@ -253,55 +343,82 @@ export function ProductGridSection({
           </p>
         </div>
 
-        {/* Right Controls: Inline Search Input + View All */}
-        <div className="flex items-center gap-2 w-full lg:w-auto">
-          <div className="relative flex-1 min-w-0 sm:w-64 lg:w-72">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-red-500 pointer-events-none" />
-            <Input
-              type="text"
-              value={searchTerm}
+        {/* Right Controls: Category Filter + Inline Search Input + View All */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+          {/* Category-wise Filter Dropdown */}
+          <div className="relative w-full sm:w-48 lg:w-52 shrink-0">
+            <LayoutGrid className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-red-500 pointer-events-none" />
+            <select
+              value={selectedCategory}
               onChange={(e) => {
-                setSearchTerm(e.target.value);
+                setSelectedCategory(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder={
-                lang === "bn"
-                  ? "পার্টস বা ব্র্যান্ড খুঁজুন..."
-                  : "Search parts or brand..."
-              }
-              aria-label="Search featured products"
-              className="h-9 sm:h-9 pl-9 pr-8 rounded-lg border-neutral-300 bg-white text-base sm:text-sm text-neutral-900 placeholder:text-neutral-400 focus-visible:border-red-500 focus-visible:ring-red-500/20 shadow-2xs"
-            />
-            {loadingRemote ? (
-              <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-red-500 animate-spin" />
-            ) : searchTerm ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchTerm("");
-                  setDebouncedSearch("");
-                  setCurrentPage(1);
-                }}
-                aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-red-600 transition cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            ) : null}
+              aria-label="Filter products by category"
+              className="w-full h-9 pl-9 pr-8 rounded-lg border border-neutral-300 bg-white text-base sm:text-sm font-medium text-neutral-800 focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/20 shadow-2xs appearance-none truncate cursor-pointer transition"
+            >
+              <option value="ALL">
+                {lang === "bn" ? "সকল ক্যাটাগরি" : "All Categories"}
+              </option>
+              {categoryOptions.map((cat) => (
+                <option key={cat.value} value={cat.value}>
+                  {cat.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400 pointer-events-none" />
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setSearchTerm("");
-              setDebouncedSearch("");
-              setCurrentPage(1);
-            }}
-            className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3.5 bg-neutral-950 hover:bg-neutral-800 text-white rounded-lg text-xs sm:text-sm font-semibold transition-all group cursor-pointer"
-          >
-            <span>{lang === "bn" ? "সব দেখুন" : "View All"}</span>
-            <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-          </button>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 min-w-0 sm:w-56 lg:w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-red-500 pointer-events-none" />
+              <Input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder={
+                  lang === "bn"
+                    ? "পার্টস বা ব্র্যান্ড খুঁজুন..."
+                    : "Search parts or brand..."
+                }
+                aria-label="Search featured products"
+                className="h-9 sm:h-9 pl-9 pr-8 rounded-lg border-neutral-300 bg-white text-base sm:text-sm text-neutral-900 placeholder:text-neutral-400 focus-visible:border-red-500 focus-visible:ring-red-500/20 shadow-2xs"
+              />
+              {loadingRemote ? (
+                <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-red-500 animate-spin" />
+              ) : searchTerm ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchTerm("");
+                    setDebouncedSearch("");
+                    setCurrentPage(1);
+                  }}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-red-600 transition cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ) : null}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory("ALL");
+                setSearchTerm("");
+                setDebouncedSearch("");
+                setCurrentPage(1);
+              }}
+              className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3.5 bg-neutral-950 hover:bg-neutral-800 text-white rounded-lg text-xs sm:text-sm font-semibold transition-all group cursor-pointer"
+            >
+              <span>{lang === "bn" ? "সব দেখুন" : "View All"}</span>
+              <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -316,18 +433,23 @@ export function ProductGridSection({
           </h3>
           <p className="text-xs sm:text-sm text-neutral-500 mt-1">
             {lang === "bn"
-              ? "অন্য কোনো নাম বা ব্র্যান্ড লিখে আবার চেষ্টা করুন।"
-              : `No parts matched "${searchTerm}". Try another keyword or reset search.`}
+              ? "অন্য কোনো ক্যাটাগরি, নাম বা ব্র্যান্ড লিখে আবার চেষ্টা করুন।"
+              : activeCategoryLabel && searchTerm
+                ? `No parts matched "${searchTerm}" in ${activeCategoryLabel}.`
+                : activeCategoryLabel
+                  ? `No parts found in ${activeCategoryLabel}.`
+                  : `No parts matched "${searchTerm}". Try another keyword or reset filters.`}
           </p>
           <Button
             onClick={() => {
+              setSelectedCategory("ALL");
               setSearchTerm("");
               setDebouncedSearch("");
               setCurrentPage(1);
             }}
             className="mt-4 bg-red-600 hover:bg-red-700 text-white rounded-xl cursor-pointer"
           >
-            {lang === "bn" ? "সার্চ রিসেট করুন" : "Reset Search"}
+            {lang === "bn" ? "ফিল্টার রিসেট করুন" : "Reset Filters"}
           </Button>
         </div>
       ) : (

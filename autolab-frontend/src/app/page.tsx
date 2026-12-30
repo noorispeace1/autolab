@@ -57,6 +57,7 @@ export default async function HomePage() {
                   <ManufacturersSection manufacturers={manufacturers} />
                   <ProductGridSection
                     products={products}
+                    categories={categories}
                     totalProducts={productCatalog.total}
                   />
                 </>

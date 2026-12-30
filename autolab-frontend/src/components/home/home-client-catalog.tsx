@@ -68,6 +68,8 @@ export function HomeClientCatalog({
       <ProductGridSection
         key={activeFilterLabel || "all"}
         products={filteredProducts}
+        categories={categories}
+        selectedCategory={categoryParam}
         totalProducts={activeFilterLabel ? filteredProducts.length : totalProducts}
         activeFilterLabel={activeFilterLabel}
       />
