@@ -38,6 +38,7 @@ interface SectionViewProps {
     | "customers-wholesale"
     | "customers-retail"
     | "customers-dealer"
+    | "investors"
     | "products"
     | "categories"
     | "subcategories"

@@ -28,7 +28,8 @@ export type AdminSectionKey =
   | "purchases"
   | "zones"
   | "branches"
-  | "employees";
+  | "employees"
+  | "investors";
 
 export type DateRangeKey = "today" | "7d" | "month" | "year" | "custom";
 
@@ -395,6 +396,40 @@ export interface DealershipOverviewResponse {
   settlements: DealerSettlementRecord[];
   tierSettings: DealerTierSetting[];
   zones: string[];
+}
+
+export type InvestorStatus = "PENDING" | "APPROVED" | "BANNED" | "REJECTED";
+export type InvestorPlan = "STARTER" | "GROWTH" | "STRATEGIC";
+
+export interface InvestorApplicationRecord {
+  _id: string;
+  referenceNo: string;
+  fullName: string;
+  phone: string;
+  email: string;
+  city: string;
+  investmentAmount: number;
+  plan: InvestorPlan;
+  organization: string;
+  nidNumber: string;
+  message: string;
+  status: InvestorStatus;
+  adminNote: string;
+  reviewedBy: string;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export interface InvestorsListResponse {
+  summary: {
+    total: number;
+    pending: number;
+    approved: number;
+    banned: number;
+    rejected: number;
+    totalCommitted: number;
+  };
+  applications: InvestorApplicationRecord[];
 }
 
 export type DealerOrderStatus =

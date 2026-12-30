@@ -11,6 +11,7 @@ import {
   MessageCircle,
   Phone,
   Sparkles,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { useStore } from "@/context/store-context";
@@ -26,26 +27,26 @@ export function CatalogCtaAndFooter({ settings }: { settings: SiteSettings }) {
 
   return (
     <>
-      {/* Premium Dark Catalog CTA Banner */}
-      <section className="bg-gradient-to-r from-neutral-950 via-neutral-900 to-black text-white py-12 lg:py-16 mt-10 border-t border-neutral-800">
+      {/* Premium White Catalog CTA Banner */}
+      <section className="bg-white text-neutral-900 py-12 lg:py-16 mt-10 border-t border-neutral-200">
         <div className="text-center max-w-3xl mx-auto px-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-red-600/20 text-red-400 rounded-full text-xs font-bold uppercase tracking-wider mb-4 border border-red-600/30">
+          <div className="inline-flex items-center gap-2 px-3 py-1 bg-red-50 text-red-600 rounded-full text-xs font-bold uppercase tracking-wider mb-4 border border-red-200">
             <Sparkles className="w-3.5 h-3.5" />
             <span>AutoLab Premium Catalog</span>
           </div>
-          <h2 className="text-2xl lg:text-4xl font-extrabold text-white mb-3.5 tracking-tight">
+          <h2 className="text-2xl lg:text-4xl font-extrabold text-neutral-900 mb-3.5 tracking-tight">
             {lang === "bn"
               ? "আপনার কাঙ্ক্ষিত পার্টস খুঁজে পাচ্ছেন না?"
               : "Can't Find What You're Looking For?"}
           </h2>
-          <p className="text-neutral-400 mb-7 text-sm lg:text-base max-w-xl mx-auto">
+          <p className="text-neutral-500 mb-7 text-sm lg:text-base max-w-xl mx-auto">
             {lang === "bn"
               ? "আমাদের সম্পূর্ণ মোটরসাইকেল স্পেয়ার পার্টস, রাইডিং এক্সেসরিজ ও ইঞ্জিন অয়েল কালেকশন ঘুরে দেখুন।"
               : "Explore our full collection of motorcycle spare parts, riding accessories, lubricants, and tires with fast delivery across Bangladesh."}
           </p>
           <a
             href="#categories"
-            className="inline-flex items-center gap-2.5 px-7 py-3.5 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-sm sm:text-base shadow-lg shadow-red-600/25 transition-all duration-300 hover:scale-[1.02]"
+            className="inline-flex items-center gap-2.5 px-7 py-3.5 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-sm sm:text-base shadow-lg shadow-red-600/20 transition-all duration-300 hover:scale-[1.02]"
           >
             <span>
               {lang === "bn" ? "সকল পণ্য ব্রাউজ করুন" : "Browse All Products"}
@@ -92,7 +93,8 @@ export function CatalogCtaAndFooter({ settings }: { settings: SiteSettings }) {
               <ul className="space-y-2.5 text-sm">
                 {[
                   { label: "Home", href: "/" },
-                  { label: "Admin Dashboard", href: "/admin" },
+                  { label: "My Dashboard", href: "/dashboard" },
+                  { label: "Become an Investor", href: "/investor" },
                   { label: "Sign In", href: "/auth/login" },
                   { label: "Create Account", href: "/auth/register" },
                   { label: "Shop by Categories", href: "/#categories" },
@@ -163,6 +165,17 @@ export function CatalogCtaAndFooter({ settings }: { settings: SiteSettings }) {
                   Saturday - Thursday | Nationwide Support
                 </p>
               </div>
+
+              <Link
+                href="/investor"
+                className="mt-3.5 w-full inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl bg-neutral-950 hover:bg-red-600 text-white text-sm font-bold shadow-sm transition-colors group"
+              >
+                <TrendingUp className="w-4 h-4 text-red-400 group-hover:text-white transition-colors" />
+                <span>
+                  {lang === "bn" ? "ইনভেস্টর হন" : "Become an Investor"}
+                </span>
+                <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+              </Link>
             </div>
           </div>
 

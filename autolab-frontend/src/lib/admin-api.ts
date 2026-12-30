@@ -27,6 +27,10 @@ import type {
   DealerTierSetting,
   DealershipOverviewResponse,
   GeneralDealerPolicy,
+  InvestorApplicationRecord,
+  InvestorPlan,
+  InvestorsListResponse,
+  InvestorStatus,
   ManagedDealerRecord,
   ProductCommissionOverride,
   RefundMethod,
@@ -747,5 +751,45 @@ export const adminApi = {
       `/returns/supplier/${encodeURIComponent(id)}?reverse=${reverse}`,
       { method: "DELETE" }
     );
+  },
+
+  // --- Investor Applications (Public apply, Admin-only review/actions) ---
+  applyInvestor(payload: {
+    fullName: string;
+    phone: string;
+    email: string;
+    city: string;
+    investmentAmount: number;
+    plan: InvestorPlan;
+    organization?: string;
+    nidNumber?: string;
+    message: string;
+  }) {
+    return request<InvestorApplicationRecord>("/investors/apply", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  getInvestors(params: { status?: string; q?: string }) {
+    const qs = new URLSearchParams();
+    if (params.status && params.status !== "ALL") qs.set("status", params.status);
+    if (params.q) qs.set("q", params.q);
+    return request<InvestorsListResponse>(
+      `/investors${qs.toString() ? `?${qs}` : ""}`
+    );
+  },
+  getInvestorById(id: string) {
+    return request<InvestorApplicationRecord>(`/investors/${id}`);
+  },
+  updateInvestorStatus(id: string, status: InvestorStatus, adminNote?: string) {
+    return request<InvestorApplicationRecord>(`/investors/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status, adminNote }),
+    });
+  },
+  deleteInvestor(id: string) {
+    return request<{ deleted: boolean }>(`/investors/${id}`, {
+      method: "DELETE",
+    });
   },
 };

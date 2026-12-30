@@ -37,7 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <QueryProvider>
           <StoreProvider>
             {children}
-            <Toaster theme="light" richColors position="top-right" />
+            <Toaster theme="light" richColors position="bottom-right" />
           </StoreProvider>
         </QueryProvider>
       </body>

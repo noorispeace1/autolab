@@ -58,6 +58,7 @@ import { DealershipManagement } from "@/components/admin/dealership-management";
 import { DealerOrders } from "@/components/admin/dealer-orders";
 import { DealerSettings } from "@/components/admin/dealer-settings";
 import { CustomerManagement } from "@/components/admin/customer-management";
+import { InvestorsManagementView } from "@/components/admin/investors-management-view";
 import { PosOrderCreator } from "@/components/admin/pos-order-creator";
 import { SalesOrdersView } from "@/components/admin/sales-orders-view";
 import { QuotationsView } from "@/components/admin/quotations-view";
@@ -169,6 +170,7 @@ const SIDEBAR_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       { key: "zones", label: "Zones (জোন ব্যবস্থাপনা)", icon: MapPin },
       { key: "branches", label: "Branches (শাখা)", icon: Store },
       { key: "employees", label: "Employees (কর্মচারী)", icon: Users },
+      { key: "investors", label: "Investors (ইনভেস্টর)", icon: TrendingUp },
     ],
   },
 ];
@@ -466,10 +468,10 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <Link
               href="/"
-              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
+              className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-full border border-slate-200 bg-white hover:bg-red-50 hover:text-[#DC2626] text-slate-700 text-[11px] sm:text-xs font-semibold transition shrink-0"
             >
               <Globe className="w-3.5 h-3.5" />
-              <span>Website</span>
+              <span className="hidden xs:inline">Website</span>
               <ExternalLink className="w-3 h-3 text-slate-400" />
             </Link>
 
@@ -903,6 +905,8 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
             />
           ) : activeSection === "dealer-orders" ? (
             <DealerOrders onDataChanged={fetchOverview} />
+          ) : activeSection === "investors" ? (
+            <InvestorsManagementView />
           ) : activeSection === "dealer-settings" ? (
             <DealerSettings />
           ) : activeSection === "customers-all" ||

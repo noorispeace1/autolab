@@ -75,8 +75,10 @@ export function LoginForm() {
     }
 
     if (res.isAdmin) {
-      toast.success("Super Admin verified! Opening Dashboard...");
-      router.push("/admin");
+      toast.success(
+        "Super Admin verified! Click Dashboard in the navbar for Admin Panel."
+      );
+      router.push("/");
       return;
     }
 
