@@ -149,6 +149,7 @@ export async function listProducts(
       lowStockThreshold: r.lowStockThreshold,
       branchId: r.branchId,
       unit: r.unit,
+      image: r.image || "",
       status: r.status,
     }));
   }
@@ -181,19 +182,164 @@ export async function createProduct(input: Omit<SeedProduct, "_id">) {
         lowStockThreshold: input.lowStockThreshold,
         branchId: input.branchId,
         unit: input.unit,
+        image: typeof input.image === "string" ? input.image.trim() : "",
         status: input.status,
       },
     });
     return {
       ...created,
       _id: created.id,
+      image: created.image || "",
       buyingPrice: toNum(created.buyingPrice),
       sellingPrice: toNum(created.sellingPrice),
     };
   }
-  const item: SeedProduct = { _id: `prd-${randomUUID().slice(0, 8)}`, ...input };
+  const item: SeedProduct = {
+    _id: `prd-${randomUUID().slice(0, 8)}`,
+    ...input,
+    image: typeof input.image === "string" ? input.image.trim() : "",
+  };
   mem.products.unshift(item);
   return item;
+}
+
+export async function updateProductImage(productId: string, image: string) {
+  const safeImage = typeof image === "string" ? image.trim() : "";
+  if (isDatabaseConnected()) {
+    const existing = await prisma.product.findUnique({ where: { id: productId } });
+    if (!existing) return null;
+    const updated = await prisma.product.update({
+      where: { id: productId },
+      data: { image: safeImage },
+    });
+    return {
+      ...updated,
+      _id: updated.id,
+      image: updated.image || "",
+      buyingPrice: toNum(updated.buyingPrice),
+      sellingPrice: toNum(updated.sellingPrice),
+    };
+  }
+  const idx = mem.products.findIndex((p) => p._id === productId);
+  if (idx === -1) return null;
+  mem.products[idx] = { ...mem.products[idx], image: safeImage };
+  return mem.products[idx];
+}
+
+export async function updateProduct(
+  productId: string,
+  input: Partial<Omit<SeedProduct, "_id">>
+) {
+  if (isDatabaseConnected()) {
+    const existing = await prisma.product.findUnique({ where: { id: productId } });
+    if (!existing) return null;
+    const updated = await prisma.product.update({
+      where: { id: productId },
+      data: {
+        ...(input.title !== undefined ? { title: input.title.trim() } : {}),
+        ...(input.sku !== undefined ? { sku: input.sku.trim().toUpperCase() } : {}),
+        ...(input.brand !== undefined ? { brand: input.brand.trim() || "Generic" } : {}),
+        ...(input.category !== undefined
+          ? { category: input.category.trim() || "Uncategorized" }
+          : {}),
+        ...(input.buyingPrice !== undefined
+          ? { buyingPrice: Math.max(0, Number(input.buyingPrice)) }
+          : {}),
+        ...(input.sellingPrice !== undefined
+          ? { sellingPrice: Math.max(0, Number(input.sellingPrice)) }
+          : {}),
+        ...(input.stock !== undefined
+          ? { stock: Math.max(0, Math.floor(Number(input.stock))) }
+          : {}),
+        ...(input.lowStockThreshold !== undefined
+          ? { lowStockThreshold: Math.max(0, Math.floor(Number(input.lowStockThreshold))) }
+          : {}),
+        ...(input.unit !== undefined ? { unit: input.unit.trim() || "Pcs" } : {}),
+        ...(input.image !== undefined ? { image: input.image.trim() } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+      },
+    });
+    return {
+      ...updated,
+      _id: updated.id,
+      image: updated.image || "",
+      buyingPrice: toNum(updated.buyingPrice),
+      sellingPrice: toNum(updated.sellingPrice),
+    };
+  }
+  const idx = mem.products.findIndex((p) => p._id === productId);
+  if (idx === -1) return null;
+  mem.products[idx] = {
+    ...mem.products[idx],
+    ...(input.title !== undefined ? { title: input.title.trim() } : {}),
+    ...(input.sku !== undefined ? { sku: input.sku.trim().toUpperCase() } : {}),
+    ...(input.brand !== undefined ? { brand: input.brand.trim() || "Generic" } : {}),
+    ...(input.category !== undefined
+      ? { category: input.category.trim() || "Uncategorized" }
+      : {}),
+    ...(input.buyingPrice !== undefined
+      ? { buyingPrice: Math.max(0, Number(input.buyingPrice)) }
+      : {}),
+    ...(input.sellingPrice !== undefined
+      ? { sellingPrice: Math.max(0, Number(input.sellingPrice)) }
+      : {}),
+    ...(input.stock !== undefined
+      ? { stock: Math.max(0, Math.floor(Number(input.stock))) }
+      : {}),
+    ...(input.lowStockThreshold !== undefined
+      ? { lowStockThreshold: Math.max(0, Math.floor(Number(input.lowStockThreshold))) }
+      : {}),
+    ...(input.unit !== undefined ? { unit: input.unit.trim() || "Pcs" } : {}),
+    ...(input.image !== undefined ? { image: input.image.trim() } : {}),
+    ...(input.status !== undefined ? { status: input.status } : {}),
+  };
+  return mem.products[idx];
+}
+
+export async function deleteProduct(productId: string): Promise<
+  | { status: "deleted"; id: string }
+  | { status: "not_found" }
+  | { status: "conflict"; message: string }
+> {
+  if (isDatabaseConnected()) {
+    const existing = await prisma.product.findUnique({
+      where: { id: productId },
+      select: {
+        id: true,
+        title: true,
+        _count: {
+          select: {
+            orderItems: true,
+            quotationItems: true,
+            purchases: true,
+            stockMovements: true,
+          },
+        },
+      },
+    });
+    if (!existing) return { status: "not_found" };
+
+    const refs = existing._count;
+    const totalRefs =
+      refs.orderItems +
+      refs.quotationItems +
+      refs.purchases +
+      refs.stockMovements;
+    if (totalRefs > 0) {
+      return {
+        status: "conflict",
+        message: `"${existing.title}" cannot be deleted because it is linked to existing orders, quotations, purchases, or stock movements. Set its status to Inactive instead.`,
+      };
+    }
+
+    await prisma.product.delete({ where: { id: productId } });
+    return { status: "deleted", id: productId };
+  }
+
+  const idx = mem.products.findIndex((p) => p._id === productId);
+  if (idx === -1) return { status: "not_found" };
+  mem.products.splice(idx, 1);
+  return { status: "deleted", id: productId };
 }
 
 export async function updateProductStock(productId: string, stock: number) {

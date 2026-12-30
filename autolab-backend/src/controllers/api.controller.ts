@@ -12,6 +12,7 @@ import {
   createProduct,
   createPurchase,
   createQuotation,
+  deleteProduct,
   getDashboardOverview,
   listBranches,
   listCustomers,
@@ -24,6 +25,8 @@ import {
   recordCustomerPayment,
   recordDealerPayment,
   updateOrderStatus,
+  updateProduct,
+  updateProductImage,
   updateProductStock,
 } from "../services/dataStore";
 
@@ -224,6 +227,63 @@ export async function updateStockHandler(req: Request, res: Response) {
     return;
   }
   res.json({ ok: true, data: updated });
+}
+
+const VALID_IMAGE_PREFIX =
+  /^(https?:\/\/|data:image\/(png|jpeg|jpg|webp|gif);base64,)/i;
+
+export async function updateProductImageHandler(req: Request, res: Response) {
+  const productId = String(req.params.id);
+  const rawImage = req.body?.image;
+  if (typeof rawImage !== "string") {
+    res.status(400).json({ ok: false, message: "Invalid image payload" });
+    return;
+  }
+  const image = rawImage.trim();
+  if (image !== "" && !VALID_IMAGE_PREFIX.test(image)) {
+    res.status(400).json({
+      ok: false,
+      message: "Image must be a valid HTTP(S) URL or base64 image data URI",
+    });
+    return;
+  }
+  if (image.length > 3_500_000) {
+    res.status(413).json({
+      ok: false,
+      message: "Image payload is too large. Please upload a smaller image.",
+    });
+    return;
+  }
+  const updated = await updateProductImage(productId, image);
+  if (!updated) {
+    res.status(404).json({ ok: false, message: "Product not found" });
+    return;
+  }
+  res.json({ ok: true, data: updated });
+}
+
+export async function updateProductHandler(req: Request, res: Response) {
+  const productId = String(req.params.id);
+  const updated = await updateProduct(productId, req.body ?? {});
+  if (!updated) {
+    res.status(404).json({ ok: false, message: "Product not found" });
+    return;
+  }
+  res.json({ ok: true, data: updated });
+}
+
+export async function deleteProductHandler(req: Request, res: Response) {
+  const productId = String(req.params.id);
+  const result = await deleteProduct(productId);
+  if (result.status === "not_found") {
+    res.status(404).json({ ok: false, message: "Product not found" });
+    return;
+  }
+  if (result.status === "conflict") {
+    res.status(409).json({ ok: false, message: result.message });
+    return;
+  }
+  res.json({ ok: true, data: { deleted: true, id: result.id } });
 }
 
 export async function getPurchasesHandler(req: Request, res: Response) {

@@ -10,6 +10,7 @@ import {
   createProductHandler,
   createPurchaseHandler,
   createQuotationHandler,
+  deleteProductHandler,
   getBranchesHandler,
   getCustomersHandler,
   getDashboard,
@@ -23,6 +24,8 @@ import {
   payCustomerHandler,
   payDealerHandler,
   updateOrderStatusHandler,
+  updateProductHandler,
+  updateProductImageHandler,
   updateStockHandler,
 } from "../controllers/api.controller";
 
@@ -102,7 +105,10 @@ apiRouter.post("/customers/:id/payment", payCustomerHandler);
 
 apiRouter.get("/products", getProductsHandler);
 apiRouter.post("/products", createProductHandler);
+apiRouter.patch("/products/:id", updateProductHandler);
+apiRouter.delete("/products/:id", deleteProductHandler);
 apiRouter.patch("/products/:id/stock", updateStockHandler);
+apiRouter.patch("/products/:id/image", updateProductImageHandler);
 
 apiRouter.get("/purchases", getPurchasesHandler);
 apiRouter.post("/purchases", createPurchaseHandler);
