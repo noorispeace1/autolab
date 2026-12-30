@@ -236,6 +236,26 @@ export const adminApi = {
     });
   },
 
+  updateProductImage(id: string, image: string) {
+    return request<AdminProduct>(`/products/${id}/image`, {
+      method: "PATCH",
+      body: JSON.stringify({ image }),
+    });
+  },
+
+  updateProduct(id: string, payload: Partial<Omit<AdminProduct, "_id">>) {
+    return request<AdminProduct>(`/products/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteProduct(id: string) {
+    return request<{ deleted: boolean; id: string }>(`/products/${id}`, {
+      method: "DELETE",
+    });
+  },
+
   getPurchases(branchId?: string) {
     const qs = branchId && branchId !== "all" ? `?branchId=${branchId}` : "";
     return request<AdminPurchase[]>(`/purchases${qs}`);

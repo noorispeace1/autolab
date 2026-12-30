@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Box,
+  Camera,
   Check,
   Download,
   Eye,
@@ -12,6 +13,7 @@ import {
   Image as ImageIcon,
   LayoutGrid,
   List,
+  Loader2,
   Plus,
   Search,
   Smartphone,
@@ -19,6 +21,7 @@ import {
   SquarePen,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -61,6 +64,57 @@ function pctDiff(value: number, base: number): number {
   return Math.round(((value - base) / base) * 100);
 }
 
+const ALLOWED_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB raw limit
+const MAX_IMAGE_DIM = 800;
+
+async function processImageFile(file: File): Promise<string> {
+  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    throw new Error("Only JPG, PNG, WebP, or GIF images are allowed.");
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    throw new Error("Image must be smaller than 5 MB.");
+  }
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read image file."));
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      // Keep small GIFs intact so animation isn't lost
+      if (file.type === "image/gif" && file.size <= 512 * 1024) {
+        resolve(dataUrl);
+        return;
+      }
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid or corrupted image file."));
+      img.onload = () => {
+        const scale = Math.min(1, MAX_IMAGE_DIM / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL("image/webp", 0.82);
+        resolve(compressed.startsWith("data:image/webp") ? compressed : canvas.toDataURL("image/jpeg", 0.82));
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function ProductsManagementView({
   branchId,
   globalSearch = "",
@@ -79,6 +133,8 @@ export function ProductsManagementView({
 
   // Modals
   const [addOpen, setAddOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminProduct | null>(null);
   const [viewProduct, setViewProduct] = useState<AdminProduct | null>(null);
   const [stockTarget, setStockTarget] = useState<AdminProduct | null>(null);
   const [stockInput, setStockInput] = useState("");
@@ -99,6 +155,12 @@ export function ProductsManagementView({
   const [discountPrice, setDiscountPrice] = useState("");
   const [stockQty, setStockQty] = useState("");
   const [description, setDescription] = useState("");
+  const [imageData, setImageData] = useState("");
+  const [imageProcessing, setImageProcessing] = useState(false);
+  const [uploadingProductId, setUploadingProductId] = useState<string | null>(null);
+  const addImageInputRef = useRef<HTMLInputElement | null>(null);
+  const rowImageInputRef = useRef<HTMLInputElement | null>(null);
+  const rowImageTargetRef = useRef<AdminProduct | null>(null);
   const [showOnWeb, setShowOnWeb] = useState(true);
   const [showOnApp, setShowOnApp] = useState(true);
   const [visibility, setVisibility] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
@@ -207,6 +269,7 @@ export function ProductsManagementView({
         lowStockThreshold: 5,
         branchId: targetBranchId,
         unit: "Pcs",
+        image: imageData.trim(),
         status: visibility,
       });
     },
@@ -239,7 +302,144 @@ export function ProductsManagementView({
     },
   });
 
+  const updateImageMutation = useMutation({
+    mutationFn: ({ id, image }: { id: string; image: string }) =>
+      adminApi.updateProductImage(id, image),
+    onMutate: ({ id }) => setUploadingProductId(id),
+    onSuccess: (updated, vars) => {
+      toast.success(
+        vars.image
+          ? `Image updated for ${updated.title}`
+          : `Image removed for ${updated.title}`
+      );
+      setViewProduct((prev) =>
+        prev && prev._id === updated._id ? { ...prev, image: updated.image } : prev
+      );
+      void queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
+      onDataChanged();
+    },
+    onError: (err) => {
+      toast.error((err as Error).message || "Failed to update product image");
+    },
+    onSettled: () => setUploadingProductId(null),
+  });
+
+  const handleRowImageTrigger = (product: AdminProduct) => {
+    rowImageTargetRef.current = product;
+    if (rowImageInputRef.current) {
+      rowImageInputRef.current.value = "";
+      rowImageInputRef.current.click();
+    }
+  };
+
+  const handleRowImageChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    const target = rowImageTargetRef.current;
+    if (!file || !target) return;
+    setUploadingProductId(target._id);
+    try {
+      const compressed = await processImageFile(file);
+      updateImageMutation.mutate({ id: target._id, image: compressed });
+    } catch (err) {
+      setUploadingProductId(null);
+      toast.error((err as Error).message || "Could not process image");
+    }
+  };
+
+  const handleAddImageChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImageProcessing(true);
+    try {
+      const compressed = await processImageFile(file);
+      setImageData(compressed);
+    } catch (err) {
+      toast.error((err as Error).message || "Could not process image");
+    } finally {
+      setImageProcessing(false);
+    }
+  };
+
+  const updateProductMutation = useMutation({
+    mutationFn: () => {
+      if (!editingProduct) throw new Error("No product selected for editing");
+      return adminApi.updateProduct(editingProduct._id, {
+        title: name.trim(),
+        sku: sku.trim() || editingProduct.sku,
+        brand: brand.trim() || "Generic",
+        category: mainCategory || editingProduct.category || "Uncategorized",
+        buyingPrice: Number(buyingPrice || icRate || 0),
+        sellingPrice: Number(discountPrice || retailPrice || buyingPrice || 0),
+        stock: Math.max(0, Number(stockQty || 0)),
+        image: imageData.trim(),
+        status: visibility,
+      });
+    },
+    onSuccess: (updated) => {
+      toast.success(`Product "${updated.title}" updated successfully!`);
+      setAddOpen(false);
+      setEditingProduct(null);
+      setViewProduct((prev) => (prev && prev._id === updated._id ? updated : prev));
+      resetForm();
+      void queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "overview"] });
+      onDataChanged();
+    },
+    onError: (err) => {
+      toast.error((err as Error).message || "Failed to update product");
+    },
+  });
+
+  const deleteProductMutation = useMutation({
+    mutationFn: (id: string) => adminApi.deleteProduct(id),
+    onSuccess: () => {
+      toast.success(`Product "${deleteTarget?.title || ""}" deleted.`);
+      if (viewProduct && deleteTarget && viewProduct._id === deleteTarget._id) {
+        setViewProduct(null);
+      }
+      setDeleteTarget(null);
+      void queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "overview"] });
+      onDataChanged();
+    },
+    onError: (err) => {
+      toast.error((err as Error).message || "Failed to delete product");
+    },
+  });
+
+  const openEditModal = (product: AdminProduct) => {
+    const rates = computeRates(product);
+    setEditingProduct(product);
+    setName(product.title);
+    setSlug(toSlug(product.title));
+    setMainCategory(product.category || "");
+    setSubCategory("");
+    setChildCategory("");
+    setBrand(product.brand || "");
+    setSku(product.sku || "");
+    setVideoLink("");
+    setIcRate(String(rates.ic || ""));
+    setBuyingPrice(String(product.buyingPrice || ""));
+    setWholesalePrice(String(rates.wholesale || ""));
+    setRetailPrice(String(product.sellingPrice || ""));
+    setDiscountPrice("");
+    setStockQty(String(product.stock ?? 0));
+    setDescription("");
+    setImageData(product.image || "");
+    setShowOnWeb(true);
+    setShowOnApp(true);
+    setVisibility(product.status);
+    setTags(product.brand ? `${product.brand}` : "");
+    setViewProduct(null);
+    setAddOpen(true);
+  };
+
   const resetForm = () => {
+    setEditingProduct(null);
     setName("");
     setSlug("");
     setMainCategory("");
@@ -255,6 +455,7 @@ export function ProductsManagementView({
     setDiscountPrice("");
     setStockQty("");
     setDescription("");
+    setImageData("");
     setShowOnWeb(true);
     setShowOnApp(true);
     setVisibility("ACTIVE");
@@ -323,6 +524,15 @@ export function ProductsManagementView({
 
   return (
     <div className="space-y-4">
+      {/* Shared hidden file input for inline table/grid/modal image upload */}
+      <input
+        ref={rowImageInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        onChange={handleRowImageChange}
+        className="hidden"
+        aria-label="Upload product image"
+      />
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
         <div>
@@ -488,6 +698,7 @@ export function ProductsManagementView({
               <thead className="bg-slate-50/90 border-b border-slate-200/80">
                 <tr className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
                   <th className="py-3 pl-4 pr-2.5">Part No</th>
+                  <th className="py-3 px-2.5 text-center w-[72px]">Image</th>
                   <th className="py-3 px-2.5">Product Name</th>
                   <th className="py-3 px-2.5">Brand Name</th>
                   <th className="py-3 px-2.5">Product Details</th>
@@ -495,7 +706,6 @@ export function ProductsManagementView({
                   <th className="py-3 px-2.5 text-right">Purchase Rate</th>
                   <th className="py-3 px-2.5 text-right">Wholesale Rate</th>
                   <th className="py-3 px-2.5 text-right">Retail Rate</th>
-                  <th className="py-3 px-2.5 text-center">Product Image</th>
                   <th className="py-3 pl-2.5 pr-4 text-right">Action</th>
                 </tr>
               </thead>
@@ -514,6 +724,39 @@ export function ProductsManagementView({
                         <span className="inline-block px-2 py-0.5 rounded-md border border-blue-200 bg-blue-50/70 text-blue-700 font-mono text-[11px] font-bold">
                           {p.sku}
                         </span>
+                      </td>
+
+                      <td className="py-2.5 px-2.5 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleRowImageTrigger(p)}
+                          disabled={uploadingProductId === p._id}
+                          title={
+                            p.image
+                              ? "Click to replace product image"
+                              : "Click to upload product image"
+                          }
+                          className="group relative w-11 h-11 mx-auto rounded-xl border border-slate-200 hover:border-red-400 bg-slate-50 hover:bg-rose-50/40 overflow-hidden flex items-center justify-center cursor-pointer transition disabled:opacity-60"
+                        >
+                          {uploadingProductId === p._id ? (
+                            <Loader2 className="w-4 h-4 text-[#DC2626] animate-spin" />
+                          ) : p.image ? (
+                            <>
+                              <img
+                                src={p.image}
+                                alt={p.title}
+                                className="w-full h-full object-cover"
+                              />
+                              <span className="absolute inset-0 bg-slate-900/50 text-white opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                                <Camera className="w-3.5 h-3.5" />
+                              </span>
+                            </>
+                          ) : (
+                            <span className="flex flex-col items-center justify-center text-slate-300 group-hover:text-[#DC2626] transition-colors">
+                              <ImageIcon className="w-4 h-4" />
+                            </span>
+                          )}
+                        </button>
                       </td>
 
                       <td className="py-3 px-2.5 max-w-[260px]">
@@ -594,12 +837,6 @@ export function ProductsManagementView({
                         </span>
                       </td>
 
-                      <td className="py-3 px-2.5 text-center">
-                        <div className="w-9 h-9 mx-auto rounded-lg border border-rose-200/80 bg-rose-50/40 text-rose-300 flex items-center justify-center">
-                          <ImageIcon className="w-4 h-4" />
-                        </div>
-                      </td>
-
                       <td className="py-3 pl-2.5 pr-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
                           <button
@@ -624,7 +861,7 @@ export function ProductsManagementView({
                           <button
                             type="button"
                             title="Edit Product"
-                            onClick={() => setViewProduct(p)}
+                            onClick={() => openEditModal(p)}
                             className="w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-600 flex items-center justify-center cursor-pointer"
                           >
                             <SquarePen className="w-3.5 h-3.5" />
@@ -632,11 +869,7 @@ export function ProductsManagementView({
                           <button
                             type="button"
                             title="Delete Product"
-                            onClick={() =>
-                              toast.info(
-                                "Delete endpoint is not enabled for catalog items yet."
-                              )
-                            }
+                            onClick={() => setDeleteTarget(p)}
                             className="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-[#DC2626] flex items-center justify-center cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -667,9 +900,38 @@ export function ProductsManagementView({
                     {p.brand}
                   </span>
                 </div>
-                <div className="h-24 rounded-xl border border-rose-100 bg-rose-50/30 flex items-center justify-center text-rose-300">
-                  <ImageIcon className="w-8 h-8" />
-                </div>
+                <button
+                  type="button"
+                  onClick={() => handleRowImageTrigger(p)}
+                  disabled={uploadingProductId === p._id}
+                  title={
+                    p.image
+                      ? "Click to replace product image"
+                      : "Click to upload product image"
+                  }
+                  className="group relative w-full h-28 rounded-xl border border-slate-200 hover:border-red-400 bg-rose-50/30 overflow-hidden flex items-center justify-center text-rose-300 cursor-pointer transition"
+                >
+                  {uploadingProductId === p._id ? (
+                    <Loader2 className="w-6 h-6 text-[#DC2626] animate-spin" />
+                  ) : p.image ? (
+                    <>
+                      <img
+                        src={p.image}
+                        alt={p.title}
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute inset-0 bg-slate-900/45 text-white opacity-0 group-hover:opacity-100 flex items-center justify-center gap-1 text-[11px] font-bold transition-opacity">
+                        <Camera className="w-4 h-4" />
+                        Change
+                      </span>
+                    </>
+                  ) : (
+                    <span className="flex flex-col items-center gap-1 text-slate-400 group-hover:text-[#DC2626] transition-colors">
+                      <Upload className="w-5 h-5" />
+                      <span className="text-[10px] font-semibold">Upload Image</span>
+                    </span>
+                  )}
+                </button>
                 <div>
                   <p className="text-xs font-extrabold text-slate-900 line-clamp-2">
                     {p.title}
@@ -698,18 +960,30 @@ export function ProductsManagementView({
         </section>
       )}
 
-      {/* Add New Product Modal */}
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+      {/* Add / Edit Product Modal */}
+      <Dialog
+        open={addOpen}
+        onOpenChange={(open) => {
+          setAddOpen(open);
+          if (!open) setEditingProduct(null);
+        }}
+      >
         <DialogContent className="sm:max-w-[700px] w-[96vw] max-h-[92vh] overflow-y-auto rounded-2xl p-5 sm:p-6">
           <DialogHeader className="pb-3 border-b border-slate-100">
             <DialogTitle className="flex items-center gap-2.5 text-base font-extrabold text-slate-900">
               <span className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-100 text-[#DC2626] flex items-center justify-center">
-                <Plus className="w-4 h-4" />
+                {editingProduct ? (
+                  <SquarePen className="w-4 h-4" />
+                ) : (
+                  <Plus className="w-4 h-4" />
+                )}
               </span>
-              <span>Add New Product</span>
+              <span>{editingProduct ? "Edit Product" : "Add New Product"}</span>
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Create and publish a new product in the store catalog.
+              {editingProduct
+                ? `Modify details for "${editingProduct.title}"`
+                : "Create and publish a new product in the store catalog."}
             </DialogDescription>
           </DialogHeader>
 
@@ -724,10 +998,98 @@ export function ProductsManagementView({
                 toast.error("Buying Price or IC Rate is required");
                 return;
               }
-              createMutation.mutate();
+              if (editingProduct) {
+                updateProductMutation.mutate();
+              } else {
+                createMutation.mutate();
+              }
             }}
             className="space-y-4 text-xs pt-1"
           >
+            {/* Product Image Upload */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="font-extrabold text-slate-800 text-xs">
+                  Product Image (পণ্যের ছবি)
+                </label>
+                <span className="text-[10px] text-slate-400">
+                  JPG, PNG, WebP • Max 5 MB
+                </span>
+              </div>
+              <input
+                ref={addImageInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={handleAddImageChange}
+                className="hidden"
+              />
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (addImageInputRef.current) {
+                      addImageInputRef.current.value = "";
+                      addImageInputRef.current.click();
+                    }
+                  }}
+                  disabled={imageProcessing}
+                  className="relative w-24 h-24 shrink-0 rounded-xl border-2 border-dashed border-slate-300 hover:border-red-400 bg-white overflow-hidden flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-[#DC2626] cursor-pointer transition"
+                >
+                  {imageProcessing ? (
+                    <Loader2 className="w-5 h-5 animate-spin text-[#DC2626]" />
+                  ) : imageData ? (
+                    <img
+                      src={imageData}
+                      alt="Product preview"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <>
+                      <Upload className="w-5 h-5" />
+                      <span className="text-[10px] font-bold">Upload</span>
+                    </>
+                  )}
+                </button>
+                <div className="flex-1 w-full space-y-2">
+                  <Input
+                    value={imageData.startsWith("data:") ? "" : imageData}
+                    onChange={(e) => setImageData(e.target.value)}
+                    placeholder="Or paste an image URL (https://...)"
+                    className="h-9 rounded-xl bg-white"
+                  />
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        if (addImageInputRef.current) {
+                          addImageInputRef.current.value = "";
+                          addImageInputRef.current.click();
+                        }
+                      }}
+                      className="h-8 rounded-lg text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      {imageData ? "Replace Image" : "Choose File"}
+                    </Button>
+                    {imageData ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setImageData("")}
+                        className="h-8 rounded-lg text-[11px] font-bold text-rose-600 border-rose-200 hover:bg-rose-50 cursor-pointer inline-flex items-center gap-1"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        Remove
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {/* Name & Slug */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
@@ -1080,25 +1442,41 @@ export function ProductsManagementView({
               </div>
             </div>
 
-            <DialogFooter className="pt-3 border-t border-slate-100 gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setAddOpen(false)}
-                className="rounded-xl cursor-pointer"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={createMutation.isPending}
-                className="rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold cursor-pointer inline-flex items-center gap-1.5"
-              >
-                <Check className="w-4 h-4" />
-                <span>
-                  {createMutation.isPending ? "Creating..." : "Create Product"}
-                </span>
-              </Button>
+            <DialogFooter className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 sm:justify-between">
+              <span className="text-[11px] text-slate-400 truncate max-w-[260px]">
+                {editingProduct ? `Editing: ${editingProduct.title}` : ""}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setAddOpen(false);
+                    setEditingProduct(null);
+                  }}
+                  className="rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={
+                    createMutation.isPending || updateProductMutation.isPending
+                  }
+                  className="rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>
+                    {editingProduct
+                      ? updateProductMutation.isPending
+                        ? "Updating..."
+                        : "Update Product"
+                      : createMutation.isPending
+                        ? "Creating..."
+                        : "Create Product"}
+                  </span>
+                </Button>
+              </div>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -1111,50 +1489,313 @@ export function ProductsManagementView({
           if (!open) setViewProduct(null);
         }}
       >
-        <DialogContent className="sm:max-w-md rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-base font-extrabold">
-              {viewProduct?.title}
-            </DialogTitle>
-            <DialogDescription className="font-mono text-xs">
-              Part No: {viewProduct?.sku} • {viewProduct?.brand}
-            </DialogDescription>
-          </DialogHeader>
-          {viewProduct ? (
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                <p className="text-slate-500">Purchase Rate</p>
-                <p className="font-black text-slate-900 mt-0.5">
-                  {fmtBDT(viewProduct.buyingPrice)}
-                </p>
+        <DialogContent className="sm:max-w-[740px] w-[96vw] max-h-[92vh] overflow-y-auto rounded-2xl p-5 sm:p-6">
+          <DialogHeader className="pb-3 border-b border-rose-100">
+            <div className="flex items-start justify-between gap-3 pr-6">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <span className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-100 text-[#DC2626] flex items-center justify-center shrink-0 mt-0.5">
+                  <Eye className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <DialogTitle className="text-base font-extrabold text-slate-900 uppercase leading-tight truncate">
+                    {viewProduct?.title}
+                  </DialogTitle>
+                  <DialogDescription className="font-mono text-[11px] text-slate-400 mt-0.5 truncate">
+                    /{viewProduct ? toSlug(viewProduct.title) : ""}
+                  </DialogDescription>
+                </div>
               </div>
-              <div className="rounded-xl bg-rose-50 border border-rose-200 p-3">
-                <p className="text-rose-600">Retail Rate</p>
-                <p className="font-black text-[#DC2626] mt-0.5">
-                  {fmtBDT(viewProduct.sellingPrice)}
-                </p>
-              </div>
-              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                <p className="text-slate-500">Category</p>
-                <p className="font-bold text-slate-800 mt-0.5">
-                  {viewProduct.category}
-                </p>
-              </div>
-              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                <p className="text-slate-500">Stock</p>
-                <p className="font-bold text-slate-800 mt-0.5">
-                  {viewProduct.stock} {viewProduct.unit}
-                </p>
-              </div>
+              {viewProduct ? (
+                <span
+                  className={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                    viewProduct.status === "ACTIVE"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : "bg-slate-100 text-slate-600 border-slate-200"
+                  }`}
+                >
+                  {viewProduct.status === "ACTIVE" ? "Active" : "Inactive"}
+                </span>
+              ) : null}
             </div>
+          </DialogHeader>
+
+          {viewProduct ? (
+            (() => {
+              const rates = computeRates(viewProduct);
+              return (
+                <div className="space-y-4 text-xs pt-1">
+                  {/* Top Split: Image Left, Details Right */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="relative h-56 w-full rounded-2xl border border-rose-100 bg-rose-50/40 overflow-hidden flex items-center justify-center">
+                      {viewProduct.image ? (
+                        <img
+                          src={viewProduct.image}
+                          alt={viewProduct.title}
+                          className="w-full h-full object-contain"
+                        />
+                      ) : (
+                        <div className="flex flex-col items-center gap-1.5 text-rose-300">
+                          <ImageIcon className="w-10 h-10" />
+                          <span className="text-[11px] text-slate-400 font-medium">
+                            No image available
+                          </span>
+                        </div>
+                      )}
+                      <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={uploadingProductId === viewProduct._id}
+                          onClick={() => handleRowImageTrigger(viewProduct)}
+                          className="h-7 px-2.5 rounded-lg bg-white/95 hover:bg-white border border-slate-200 shadow-xs text-[11px] font-bold text-slate-700 inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Camera className="w-3.5 h-3.5" />
+                          {viewProduct.image ? "Replace" : "Upload"}
+                        </button>
+                        {viewProduct.image ? (
+                          <button
+                            type="button"
+                            disabled={uploadingProductId === viewProduct._id}
+                            onClick={() =>
+                              updateImageMutation.mutate({
+                                id: viewProduct._id,
+                                image: "",
+                              })
+                            }
+                            className="h-7 px-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white shadow-xs text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                            Remove
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-3 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-blue-900">
+                            Part Number (পার্ট নম্বর):
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md border border-blue-200 bg-white text-blue-700 font-mono text-[11px] font-bold">
+                            {viewProduct.sku}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span>Video Link:</span>
+                          <span>Not provided</span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                          <p className="text-[10px] text-slate-400">Main Category</p>
+                          <p className="font-bold text-slate-800 truncate mt-0.5">
+                            {viewProduct.category || "None"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                          <p className="text-[10px] text-slate-400">Subcategory</p>
+                          <p className="font-bold text-slate-800 truncate mt-0.5">
+                            None
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                          <p className="text-[10px] text-slate-400">Child Category</p>
+                          <p className="font-bold text-slate-800 truncate mt-0.5">
+                            None
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                          <p className="text-[10px] text-slate-400">Brand</p>
+                          <p className="font-bold text-slate-800 truncate mt-0.5">
+                            {viewProduct.brand || "Generic"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                          <p className="text-[10px] text-slate-400">Stock Status</p>
+                          <p className="font-bold text-slate-900 mt-0.5">
+                            {viewProduct.stock} in stock
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200 bg-blue-50/30 p-2.5 flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-slate-600">
+                          Display Channels:
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                            <Globe className="w-3 h-3" />
+                            Website
+                          </span>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-purple-200 bg-purple-50 text-purple-700 text-[10px] font-bold">
+                            <Smartphone className="w-3 h-3" />
+                            Mobile App
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {viewProduct.sku ? (
+                          <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-100 text-rose-700 text-[10px] font-bold">
+                            #{viewProduct.sku}
+                          </span>
+                        ) : null}
+                        {viewProduct.brand ? (
+                          <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-100 text-rose-700 text-[10px] font-bold">
+                            #{viewProduct.brand}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Pricing Breakdown */}
+                  <div className="rounded-2xl border border-rose-100 bg-rose-50/20 p-3.5 space-y-2.5">
+                    <p className="font-extrabold text-slate-800 text-xs">
+                      Pricing Breakdown (মূল্য বিবরণ)
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-3">
+                        <p className="text-[10px] font-bold text-amber-800">
+                          Buying Price (ক্রয়)
+                        </p>
+                        <p className="text-sm font-black text-slate-900 mt-1 tabular-nums">
+                          {fmtBDT(rates.purchase)}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-3">
+                        <p className="text-[10px] font-bold text-blue-800">
+                          IC Rate (আইসি রেট)
+                        </p>
+                        <p className="text-sm font-black text-slate-900 mt-1 tabular-nums">
+                          {fmtBDT(rates.ic)}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-purple-200 bg-purple-50/40 p-3">
+                        <p className="text-[10px] font-bold text-purple-800">
+                          Wholesale Price (পাইকারি)
+                        </p>
+                        <p className="text-sm font-black text-slate-900 mt-1 tabular-nums">
+                          {fmtBDT(rates.wholesale)}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-rose-200 bg-rose-50/40 p-3">
+                        <p className="text-[10px] font-bold text-rose-800">
+                          Retail Price (খুচরা)
+                        </p>
+                        <p className="text-sm font-black text-slate-900 mt-1 tabular-nums">
+                          {fmtBDT(rates.retail)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Description */}
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-1">
+                    <p className="font-extrabold text-slate-800 text-xs">
+                      Product Description
+                    </p>
+                    <p className="text-slate-600 text-xs">
+                      {viewProduct.title} | Part No: {viewProduct.sku} | Brand:{" "}
+                      {viewProduct.brand || "Generic"}
+                    </p>
+                  </div>
+                </div>
+              );
+            })()
           ) : null}
-          <DialogFooter>
+
+          <DialogFooter className="pt-3 border-t border-slate-100 gap-2 flex-wrap">
             <Button
               type="button"
+              variant="outline"
               onClick={() => setViewProduct(null)}
-              className="rounded-xl bg-[#0F172A] text-white cursor-pointer"
+              className="rounded-xl cursor-pointer"
             >
               Close
+            </Button>
+            {viewProduct ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setStockTarget(viewProduct);
+                    setStockInput(String(viewProduct.stock));
+                  }}
+                  className="rounded-xl border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700 font-bold cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <Box className="w-3.5 h-3.5" />
+                  Manage Stock
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => openEditModal(viewProduct)}
+                  className="rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <SquarePen className="w-3.5 h-3.5" />
+                  Edit Product
+                </Button>
+              </>
+            ) : null}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Product Confirmation Modal */}
+      <Dialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteProductMutation.isPending) setDeleteTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-sm rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-extrabold text-slate-900">
+              <span className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-100 text-[#DC2626] flex items-center justify-center">
+                <Trash2 className="w-4 h-4" />
+              </span>
+              <span>Delete Product</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs pt-1">
+              Are you sure you want to delete{" "}
+              <strong className="text-slate-900">{deleteTarget?.title}</strong>{" "}
+              (<span className="font-mono">{deleteTarget?.sku}</span>)? This
+              action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={deleteProductMutation.isPending}
+              onClick={() => setDeleteTarget(null)}
+              className="rounded-xl cursor-pointer"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={deleteProductMutation.isPending}
+              onClick={() => {
+                if (deleteTarget) {
+                  deleteProductMutation.mutate(deleteTarget._id);
+                }
+              }}
+              className="rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold cursor-pointer inline-flex items-center gap-1.5"
+            >
+              {deleteProductMutation.isPending ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {deleteProductMutation.isPending ? "Deleting..." : "Delete"}
+              </span>
             </Button>
           </DialogFooter>
         </DialogContent>

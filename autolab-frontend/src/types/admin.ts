@@ -54,6 +54,7 @@ export interface AdminProduct {
   lowStockThreshold: number;
   branchId: string;
   unit: string;
+  image?: string;
   status: "ACTIVE" | "INACTIVE";
 }
 
