@@ -1,7 +1,7 @@
 {
   "version": 2,
   "installCommand": "npm install --include=dev",
-  "buildCommand": "npx prisma generate && npm run typecheck",
+  "buildCommand": "npm run build",
   "rewrites": [
     {
       "source": "/(.*)",
@@ -9,7 +9,7 @@
     }
   ],
   "functions": {
-    "api/index.ts": {
+    "api/index.js": {
       "maxDuration": 30
     }
   }
