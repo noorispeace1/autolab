@@ -35,6 +35,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { adminApi } from "@/lib/admin-api";
+import {
+  TablePagination,
+  usePagination,
+} from "@/components/admin/table-pagination";
 import type { AdminBranch, AdminProduct } from "@/types/admin";
 
 interface ProductsManagementViewProps {
@@ -234,6 +238,8 @@ export function ProductsManagementView({
       return true;
     });
   }, [products, categoryFilter, subcategoryFilter, searchQuery]);
+
+  const pagination = usePagination(filteredProducts, 10);
 
   // Derived pricing helpers for display
   const computeRates = (p: AdminProduct) => {
@@ -553,7 +559,10 @@ export function ProductsManagementView({
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              pagination.resetPage();
+            }}
             placeholder="Search products..."
             className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-red-400"
           />
@@ -562,7 +571,10 @@ export function ProductsManagementView({
         <select
           aria-label="Filter by category"
           value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
+          onChange={(e) => {
+            setCategoryFilter(e.target.value);
+            pagination.resetPage();
+          }}
           className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 cursor-pointer"
         >
           <option value="ALL">All Categories</option>
@@ -576,7 +588,10 @@ export function ProductsManagementView({
         <select
           aria-label="Filter by subcategory"
           value={subcategoryFilter}
-          onChange={(e) => setSubcategoryFilter(e.target.value)}
+          onChange={(e) => {
+            setSubcategoryFilter(e.target.value);
+            pagination.resetPage();
+          }}
           className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 cursor-pointer"
         >
           <option value="ALL">All Subcategories</option>
@@ -710,7 +725,7 @@ export function ProductsManagementView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {filteredProducts.map((p) => {
+                {pagination.paginatedItems.map((p) => {
                   const rates = computeRates(p);
                   const productSlug = `/${toSlug(p.title)}`;
                   const isLow = p.stock <= p.lowStockThreshold;
@@ -885,7 +900,7 @@ export function ProductsManagementView({
         </section>
       ) : (
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-          {filteredProducts.map((p) => {
+          {pagination.paginatedItems.map((p) => {
             const rates = computeRates(p);
             return (
               <div
@@ -959,6 +974,17 @@ export function ProductsManagementView({
           })}
         </section>
       )}
+
+      {!productsQuery.isPending && filteredProducts.length > 0 ? (
+        <TablePagination
+          currentPage={pagination.currentPage}
+          pageSize={pagination.pageSize}
+          totalItems={pagination.totalItems}
+          onPageChange={pagination.setCurrentPage}
+          onPageSizeChange={pagination.setPageSize}
+          itemLabel="products"
+        />
+      ) : null}
 
       {/* Add / Edit Product Modal */}
       <Dialog
