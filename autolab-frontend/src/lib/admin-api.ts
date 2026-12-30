@@ -153,6 +153,17 @@ export const adminApi = {
     });
   },
 
+  payOrder(
+    id: string,
+    amount: number,
+    paymentMethod?: AdminOrder["paymentMethod"]
+  ) {
+    return request<AdminOrder>(`/orders/${id}/payment`, {
+      method: "POST",
+      body: JSON.stringify({ amount, paymentMethod }),
+    });
+  },
+
   getQuotations(branchId?: string) {
     const qs = branchId && branchId !== "all" ? `?branchId=${branchId}` : "";
     return request<AdminQuotation[]>(`/quotations${qs}`);

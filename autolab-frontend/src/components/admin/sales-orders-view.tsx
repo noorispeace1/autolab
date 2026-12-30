@@ -308,9 +308,9 @@ export function SalesOrdersView({
         : null;
     const zoneKeywords = selectedZone
       ? selectedZone.districts
-          .split(",")
-          .map((d) => d.trim().toLowerCase())
-          .filter(Boolean)
+        .split(",")
+        .map((d) => d.trim().toLowerCase())
+        .filter(Boolean)
       : [];
 
     const startMs = startDate
@@ -419,26 +419,34 @@ export function SalesOrdersView({
       method: "CASH" | "BKASH" | "NAGAD" | "BANK TRANSFER" | "CARD";
       note: string;
     }) => {
-      void method;
       void note;
+      const mappedMethod: AdminOrder["paymentMethod"] =
+        method === "BKASH"
+          ? "BKASH"
+          : method === "NAGAD"
+            ? "NAGAD"
+            : method === "BANK TRANSFER" || method === "CARD"
+              ? "BANK"
+              : "CASH";
+
+      await adminApi.payOrder(order._id, amount, mappedMethod);
+
       const phone = normalizePhone(order.customerPhone);
       const matchedDealer = phone
         ? dealers.find((d) => normalizePhone(d.phone) === phone)
         : undefined;
       if (matchedDealer) {
-        await adminApi.payDealer(matchedDealer._id, amount);
+        await adminApi.payDealer(matchedDealer._id, amount).catch(() => {});
         return { kind: "dealer" as const, name: matchedDealer.shopName };
       }
       const matchedCustomer = phone
         ? customers.find((c) => normalizePhone(c.phone) === phone)
         : undefined;
       if (matchedCustomer) {
-        await adminApi.payCustomer(matchedCustomer._id, amount);
+        await adminApi.payCustomer(matchedCustomer._id, amount).catch(() => {});
         return { kind: "customer" as const, name: matchedCustomer.name };
       }
-      throw new Error(
-        "No matching customer/dealer account found for this phone number. Create a customer profile or record due collection in Customer Management."
-      );
+      return { kind: "order" as const, name: order.orderNumber };
     },
     onSuccess: (res, vars) => {
       toast.success(
@@ -570,11 +578,10 @@ export function SalesOrdersView({
           onClick={() =>
             setPaymentFilter((curr) => (curr === "PAID" ? "ALL" : "PAID"))
           }
-          className={`text-left bg-white rounded-2xl border shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 flex items-center justify-between gap-3 transition cursor-pointer ${
-            paymentFilter === "PAID"
-              ? "border-emerald-400 ring-2 ring-emerald-500/10"
-              : "border-slate-200/80 hover:border-emerald-200"
-          }`}
+          className={`text-left bg-white rounded-2xl border shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 flex items-center justify-between gap-3 transition cursor-pointer ${paymentFilter === "PAID"
+            ? "border-emerald-400 ring-2 ring-emerald-500/10"
+            : "border-slate-200/80 hover:border-emerald-200"
+            }`}
         >
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 inline-flex items-center gap-1">
@@ -598,11 +605,10 @@ export function SalesOrdersView({
           onClick={() =>
             setPaymentFilter((curr) => (curr === "PENDING" ? "ALL" : "PENDING"))
           }
-          className={`text-left bg-white rounded-2xl border shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 flex items-center justify-between gap-3 transition cursor-pointer ${
-            paymentFilter === "PENDING"
-              ? "border-rose-400 ring-2 ring-rose-500/15"
-              : "border-slate-200/80 hover:border-rose-200"
-          }`}
+          className={`text-left bg-white rounded-2xl border shadow-[0_2px_10px_rgba(15,23,42,0.03)] p-4 flex items-center justify-between gap-3 transition cursor-pointer ${paymentFilter === "PENDING"
+            ? "border-rose-400 ring-2 ring-rose-500/15"
+            : "border-slate-200/80 hover:border-rose-200"
+            }`}
         >
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#DC2626] inline-flex items-center gap-1">
@@ -647,20 +653,18 @@ export function SalesOrdersView({
                 key={tab.key}
                 type="button"
                 onClick={() => setStatusTab(tab.key)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${
-                  active
-                    ? "bg-[#0F172A] text-white shadow-sm"
-                    : "text-slate-600 hover:bg-slate-100"
-                }`}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${active
+                  ? "bg-[#0F172A] text-white shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100"
+                  }`}
               >
                 <span>{tab.label}</span>
                 {count > 0 ? (
                   <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${
-                      active
-                        ? "bg-white/20 text-white"
-                        : "bg-slate-100 text-slate-500"
-                    }`}
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${active
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 text-slate-500"
+                      }`}
                   >
                     {count}
                   </span>
@@ -980,13 +984,12 @@ export function SalesOrdersView({
 
                       <td className="py-3.5 px-2.5 text-center whitespace-nowrap">
                         <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${
-                            payStatus === "PAID"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : payStatus === "PARTIAL"
-                                ? "bg-amber-50 text-amber-700 border-amber-200"
-                                : "bg-rose-50 text-[#DC2626] border-rose-200"
-                          }`}
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${payStatus === "PAID"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : payStatus === "PARTIAL"
+                              ? "bg-amber-50 text-amber-700 border-amber-200"
+                              : "bg-rose-50 text-[#DC2626] border-rose-200"
+                            }`}
                         >
                           {payStatus}
                         </span>
@@ -1040,7 +1043,7 @@ export function SalesOrdersView({
                             <SquarePen className="w-3.5 h-3.5" />
                           </button>
                           {order.dueAmount > 0 &&
-                          order.status !== "CANCELLED" ? (
+                            order.status !== "CANCELLED" ? (
                             <button
                               type="button"
                               title="Collect Due Payment"
@@ -1184,9 +1187,8 @@ export function SalesOrdersView({
                         status: e.target.value as AdminOrder["status"],
                       })
                     }
-                    className={`w-full h-10 px-3 rounded-xl border text-xs font-bold cursor-pointer ${
-                      STATUS_META[detailsOrder.status].selectClass
-                    }`}
+                    className={`w-full h-10 px-3 rounded-xl border text-xs font-bold cursor-pointer ${STATUS_META[detailsOrder.status].selectClass
+                      }`}
                   >
                     <option value="PENDING">Pending (অপেক্ষমাণ)</option>
                     <option value="PROCESSING">
@@ -1347,11 +1349,10 @@ export function SalesOrdersView({
                         key={method}
                         type="button"
                         onClick={() => setPayMethod(method)}
-                        className={`h-9 px-2.5 rounded-full border text-[11px] font-extrabold tracking-wide transition cursor-pointer whitespace-nowrap ${
-                          active
-                            ? "bg-amber-600 border-amber-600 text-white shadow-sm"
-                            : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-                        }`}
+                        className={`h-9 px-2.5 rounded-full border text-[11px] font-extrabold tracking-wide transition cursor-pointer whitespace-nowrap ${active
+                          ? "bg-amber-600 border-amber-600 text-white shadow-sm"
+                          : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                          }`}
                       >
                         {method}
                       </button>

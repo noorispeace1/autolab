@@ -408,9 +408,9 @@ export function PosOrderCreator({
     zoneResolution = resolvedZonePayload.zone
       ? { zone: resolvedZonePayload.zone, matchedBy: "AUTO" }
       : {
-          zone: resolvedZonePayload.defaultZone ?? defaultDivisionZone,
-          matchedBy: "DEFAULT",
-        };
+        zone: resolvedZonePayload.defaultZone ?? defaultDivisionZone,
+        matchedBy: "DEFAULT",
+      };
   } else {
     const localMatch = resolveZoneLocally(
       trimmedAddress,
@@ -575,92 +575,68 @@ export function PosOrderCreator({
     }, 650);
   };
 
-    const getLineUnitPrice = (item: Pick<CartLineItem, "customUnitPrice" | "wholesalePrice" | "retailPrice">) =>
-      item.customUnitPrice !== null
-        ? item.customUnitPrice
-        : rateMode === "wholesale"
-          ? item.wholesalePrice
-          : item.retailPrice;
+  const getLineUnitPrice = (item: Pick<CartLineItem, "customUnitPrice" | "wholesalePrice" | "retailPrice">) =>
+    item.customUnitPrice !== null
+      ? item.customUnitPrice
+      : rateMode === "wholesale"
+        ? item.wholesalePrice
+        : item.retailPrice;
 
-    const showRemovedToast = (removed: CartLineItem) => {
-      const unitPrice = getLineUnitPrice(removed);
-      toast.info("Removed from cart", {
-        id: `pos-cart-${removed.id}`,
-        description: `${removed.title} (${removed.sku}) • ${removed.qty} × ${fmtPrice(unitPrice)}`,
-        duration: 4200,
-        action: {
-          label: "Undo",
-          onClick: () => {
-            setCart((prev) =>
-              prev.some((row) => row.id === removed.id) ? prev : [...prev, removed]
-            );
-            toast.success("Restored to cart", {
-              id: `pos-cart-${removed.id}`,
-              description: `${removed.title} (${removed.sku}) • Qty: ${removed.qty}`,
-              duration: 2200,
-            });
-          },
+  const showRemovedToast = (removed: CartLineItem) => {
+    const unitPrice = getLineUnitPrice(removed);
+    toast.info("Removed from cart", {
+      id: `pos-cart-${removed.id}`,
+      description: `${removed.title} (${removed.sku}) • ${removed.qty} × ${fmtPrice(unitPrice)}`,
+      duration: 4200,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          setCart((prev) =>
+            prev.some((row) => row.id === removed.id) ? prev : [...prev, removed]
+          );
+          toast.success("Restored to cart", {
+            id: `pos-cart-${removed.id}`,
+            description: `${removed.title} (${removed.sku}) • Qty: ${removed.qty}`,
+            duration: 2200,
+          });
         },
+      },
+    });
+  };
+
+  const addProductToCart = (product: AdminProduct): boolean => {
+    if (product.stock <= 0) {
+      toast.error("Out of stock", {
+        id: `pos-cart-${product._id}`,
+        description: `${product.title} (${product.sku}) has 0 units available.`,
+        duration: 2800,
       });
-    };
+      return false;
+    }
 
-    const addProductToCart = (product: AdminProduct): boolean => {
-      if (product.stock <= 0) {
-        toast.error("Out of stock", {
-          id: `pos-cart-${product._id}`,
-          description: `${product.title} (${product.sku}) has 0 units available.`,
-          duration: 2800,
-        });
-        return false;
-      }
-
-      const wsPrice = getWholesalePrice(product);
-      const existing = cart.find((item) => item.id === product._id);
+    const wsPrice = getWholesalePrice(product);
+    const existing = cart.find((item) => item.id === product._id);
 
     if (existing && existing.qty >= product.stock) {
-            toast.warning("Stock limit reached", {
-              id: `pos-cart-${product._id}`,
-              description: `${product.title} (${product.sku}) — max ${product.stock} unit(s) available.`,
-              duration: 2800,
-            });
-            return false;
-          }
+      toast.warning("Stock limit reached", {
+        id: `pos-cart-${product._id}`,
+        description: `${product.title} (${product.sku}) — max ${product.stock} unit(s) available.`,
+        duration: 2800,
+      });
+      return false;
+    }
 
-            if (existing) {
-              const nextQty = existing.qty + 1;
-              const unitPrice =
-                existing.customUnitPrice !== null
-                  ? existing.customUnitPrice
-                  : rateMode === "wholesale"
-                    ? wsPrice
-                    : product.sellingPrice;
+    if (existing) {
+      const nextQty = existing.qty + 1;
+      const unitPrice =
+        existing.customUnitPrice !== null
+          ? existing.customUnitPrice
+          : rateMode === "wholesale"
+            ? wsPrice
+            : product.sellingPrice;
 
-              setCart((prev) =>
-                prev.map((item) =>
-                  item.id === product._id
-                    ? {
-                ...item,
-                  qty: Math.min(product.stock, item.qty + 1),
-                  maxStock: product.stock,
-                  retailPrice: product.sellingPrice,
-                  wholesalePrice: wsPrice,
-              }
-            : item
-        )
-      );
-
-toast.success("Quantity updated", {
-  id: `pos-cart-${product._id}`,
-  description: `${product.title} (${product.sku}) • Qty: ${nextQty} × ${fmtPrice(unitPrice)} = ${fmtPrice(nextQty * unitPrice)}`,
-  duration: 2000,
-});
-    } else {
-  const unitPrice =
-    rateMode === "wholesale" ? wsPrice : product.sellingPrice;
-
-    setCart((prev) => {
-      if (prev.some((item) => item.id === product._id)) {
-        return prev.map((item) =>
+      setCart((prev) =>
+        prev.map((item) =>
           item.id === product._id
             ? {
               ...item,
@@ -670,214 +646,238 @@ toast.success("Quantity updated", {
               wholesalePrice: wsPrice,
             }
             : item
-        );
-      }
-      return [
-        ...prev,
-        {
-          id: product._id,
-          productId: product._id,
-          sku: product.sku,
-          title: product.title,
-          brand: product.brand,
-          qty: 1,
-          maxStock: product.stock,
-          retailPrice: product.sellingPrice,
-          wholesalePrice: wsPrice,
-          buyingPrice: product.buyingPrice,
-          customUnitPrice: null,
-          isCustom: false,
-        },
-      ];
-    });
+        )
+      );
 
-    toast.success("Added to cart", {
-      id: `pos-cart-${product._id}`,
-      description: `${product.title} (${product.sku}) • Qty: 1 × ${fmtPrice(unitPrice)}`,
-      duration: 2200,
-    });
-  }
+      toast.success("Quantity updated", {
+        id: `pos-cart-${product._id}`,
+        description: `${product.title} (${product.sku}) • Qty: ${nextQty} × ${fmtPrice(unitPrice)} = ${fmtPrice(nextQty * unitPrice)}`,
+        duration: 2000,
+      });
+    } else {
+      const unitPrice =
+        rateMode === "wholesale" ? wsPrice : product.sellingPrice;
 
-  flashAdded(product._id);
-  return true;
-};
+      setCart((prev) => {
+        if (prev.some((item) => item.id === product._id)) {
+          return prev.map((item) =>
+            item.id === product._id
+              ? {
+                ...item,
+                qty: Math.min(product.stock, item.qty + 1),
+                maxStock: product.stock,
+                retailPrice: product.sellingPrice,
+                wholesalePrice: wsPrice,
+              }
+              : item
+          );
+        }
+        return [
+          ...prev,
+          {
+            id: product._id,
+            productId: product._id,
+            sku: product.sku,
+            title: product.title,
+            brand: product.brand,
+            qty: 1,
+            maxStock: product.stock,
+            retailPrice: product.sellingPrice,
+            wholesalePrice: wsPrice,
+            buyingPrice: product.buyingPrice,
+            customUnitPrice: null,
+            isCustom: false,
+          },
+        ];
+      });
 
-const handleScanOrEnter = () => {
-  const q = searchQuery.trim().toLowerCase();
-  if (!q) {
-    searchInputRef.current?.focus();
-    return;
-  }
+      toast.success("Added to cart", {
+        id: `pos-cart-${product._id}`,
+        description: `${product.title} (${product.sku}) • Qty: 1 × ${fmtPrice(unitPrice)}`,
+        duration: 2200,
+      });
+    }
 
-  const activeProducts = products.filter((p) => p.status === "ACTIVE");
-  const exactSku = activeProducts.find((p) => p.sku.toLowerCase() === q);
-  const exactTitle = activeProducts.find((p) => p.title.toLowerCase() === q);
-  const target =
-    exactSku ?? exactTitle ?? (filteredProducts.length === 1 ? filteredProducts[0] : null);
+    flashAdded(product._id);
+    return true;
+  };
 
-  if (!target) {
-    toast.info("Product not found", {
-      id: "pos-scan-info",
-      description: "No exact SKU or single match found — click a product row to add.",
-      duration: 2600,
-    });
-    return;
-  }
+  const handleScanOrEnter = () => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) {
+      searchInputRef.current?.focus();
+      return;
+    }
 
-  if (addProductToCart(target)) {
-    setSearchQuery("");
-    searchInputRef.current?.focus();
-  }
-};
+    const activeProducts = products.filter((p) => p.status === "ACTIVE");
+    const exactSku = activeProducts.find((p) => p.sku.toLowerCase() === q);
+    const exactTitle = activeProducts.find((p) => p.title.toLowerCase() === q);
+    const target =
+      exactSku ?? exactTitle ?? (filteredProducts.length === 1 ? filteredProducts[0] : null);
 
-const updateCartQty = (id: string, nextQty: number) => {
-  const target = cart.find((item) => item.id === id);
-  if (!target) return;
+    if (!target) {
+      toast.info("Product not found", {
+        id: "pos-scan-info",
+        description: "No exact SKU or single match found — click a product row to add.",
+        duration: 2600,
+      });
+      return;
+    }
 
-  if (nextQty <= 0) {
-    setCart((prev) => prev.filter((item) => item.id !== id));
-    showRemovedToast(target);
-    return;
-  }
+    if (addProductToCart(target)) {
+      setSearchQuery("");
+      searchInputRef.current?.focus();
+    }
+  };
 
-  const clamped =
-    target.maxStock !== null ? Math.min(target.maxStock, nextQty) : nextQty;
+  const updateCartQty = (id: string, nextQty: number) => {
+    const target = cart.find((item) => item.id === id);
+    if (!target) return;
 
-  if (target.maxStock !== null && nextQty > target.maxStock) {
-    toast.warning("Stock limit reached", {
-      id: `pos-cart-${target.id}`,
-      description: `${target.title} (${target.sku}) — max ${target.maxStock} unit(s) available.`,
-      duration: 2800,
-    });
-    if (target.qty === clamped) return;
-  }
+    if (nextQty <= 0) {
+      setCart((prev) => prev.filter((item) => item.id !== id));
+      showRemovedToast(target);
+      return;
+    }
 
-  if (clamped === target.qty) return;
+    const clamped =
+      target.maxStock !== null ? Math.min(target.maxStock, nextQty) : nextQty;
 
-  const unitPrice = getLineUnitPrice(target);
-  const isIncrement = clamped > target.qty;
+    if (target.maxStock !== null && nextQty > target.maxStock) {
+      toast.warning("Stock limit reached", {
+        id: `pos-cart-${target.id}`,
+        description: `${target.title} (${target.sku}) — max ${target.maxStock} unit(s) available.`,
+        duration: 2800,
+      });
+      if (target.qty === clamped) return;
+    }
 
-  setCart((prev) =>
+    if (clamped === target.qty) return;
+
+    const unitPrice = getLineUnitPrice(target);
+    const isIncrement = clamped > target.qty;
+
+    setCart((prev) =>
       prev.map((item) => (item.id === id ? { ...item, qty: clamped } : item))
-  );
+    );
 
-  const toastFn = isIncrement ? toast.success : toast.info;
-  toastFn("Quantity updated", {
-    id: `pos-cart-${target.id}`,
-    description: `${target.title} (${target.sku}) • Qty: ${clamped} × ${fmtPrice(unitPrice)} = ${fmtPrice(clamped * unitPrice)}`,
-    duration: 2000,
-  });
-};
+    const toastFn = isIncrement ? toast.success : toast.info;
+    toastFn("Quantity updated", {
+      id: `pos-cart-${target.id}`,
+      description: `${target.title} (${target.sku}) • Qty: ${clamped} × ${fmtPrice(unitPrice)} = ${fmtPrice(clamped * unitPrice)}`,
+      duration: 2000,
+    });
+  };
 
-const removeCartItem = (id: string) => {
-  const removed = cart.find((item) => item.id === id);
-  if (!removed) return;
-  setCart((prev) => prev.filter((item) => item.id !== id));
-  showRemovedToast(removed);
-};
+  const removeCartItem = (id: string) => {
+    const removed = cart.find((item) => item.id === id);
+    if (!removed) return;
+    setCart((prev) => prev.filter((item) => item.id !== id));
+    showRemovedToast(removed);
+  };
 
-const commitPriceOverride = (id: string) => {
-  const parsed = Number(priceDraft);
-  if (Number.isFinite(parsed) && parsed >= 0) {
+  const commitPriceOverride = (id: string) => {
+    const parsed = Number(priceDraft);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      setCart((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? { ...item, customUnitPrice: Math.round(parsed * 100) / 100 }
+            : item
+        )
+      );
+    }
+    setEditingPriceId(null);
+    setPriceDraft("");
+  };
+
+  const resetPriceOverride = (id: string) => {
     setCart((prev) =>
       prev.map((item) =>
-        item.id === id
-          ? { ...item, customUnitPrice: Math.round(parsed * 100) / 100 }
-          : item
+        item.id === id ? { ...item, customUnitPrice: null } : item
       )
     );
-  }
-  setEditingPriceId(null);
-  setPriceDraft("");
-};
+  };
 
-const resetPriceOverride = (id: string) => {
-  setCart((prev) =>
-    prev.map((item) =>
-      item.id === id ? { ...item, customUnitPrice: null } : item
-    )
-  );
-};
+  const handleRateModeChange = (nextMode: RateMode) => {
+    setRateMode(nextMode);
+    if (nextMode === "wholesale" && (channel === "pos" || channel === "retail")) {
+      setChannel("wholesale");
+    } else if (nextMode === "retail" && channel === "wholesale") {
+      setChannel("pos");
+    }
+  };
 
-const handleRateModeChange = (nextMode: RateMode) => {
-  setRateMode(nextMode);
-  if (nextMode === "wholesale" && (channel === "pos" || channel === "retail")) {
-    setChannel("wholesale");
-  } else if (nextMode === "retail" && channel === "wholesale") {
-    setChannel("pos");
-  }
-};
+  const applyMatchedContact = (match: (typeof phoneMatches)[number]) => {
+    setCustomerPhone(match.phone);
+    setCustomerName(match.name);
+    if (match.address) setShippingAddress(match.address);
+    if (match.kind === "dealer") {
+      setRateMode("wholesale");
+      setChannel("dealer");
+    } else if (match.kind === "wholesale") {
+      setRateMode("wholesale");
+      setChannel("wholesale");
+    } else if (match.kind === "apps" || match.kind === "website") {
+      setRateMode("retail");
+      setChannel(match.kind);
+    } else {
+      setRateMode("retail");
+      setChannel("pos");
+    }
+    toast.success(`Loaded ${match.label}: ${match.name}`);
+  };
 
-const applyMatchedContact = (match: (typeof phoneMatches)[number]) => {
-  setCustomerPhone(match.phone);
-  setCustomerName(match.name);
-  if (match.address) setShippingAddress(match.address);
-  if (match.kind === "dealer") {
-    setRateMode("wholesale");
-    setChannel("dealer");
-  } else if (match.kind === "wholesale") {
-    setRateMode("wholesale");
-    setChannel("wholesale");
-  } else if (match.kind === "apps" || match.kind === "website") {
-    setRateMode("retail");
-    setChannel(match.kind);
-  } else {
-    setRateMode("retail");
-    setChannel("pos");
-  }
-  toast.success(`Loaded ${match.label}: ${match.name}`);
-};
+  const handleAddCustomItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    const title = customForm.title.trim();
+    const qty = Math.max(1, Math.floor(Number(customForm.qty || 1)));
+    const unitPrice = Number(customForm.unitPrice);
+    const buyingPrice = Math.max(0, Number(customForm.buyingPrice || 0));
 
-const handleAddCustomItem = (e: React.FormEvent) => {
-  e.preventDefault();
-  const title = customForm.title.trim();
-  const qty = Math.max(1, Math.floor(Number(customForm.qty || 1)));
-  const unitPrice = Number(customForm.unitPrice);
-  const buyingPrice = Math.max(0, Number(customForm.buyingPrice || 0));
+    if (!title) {
+      toast.error("Please enter a custom item or service name");
+      return;
+    }
+    if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+      toast.error("Unit price must be greater than 0");
+      return;
+    }
 
-  if (!title) {
-    toast.error("Please enter a custom item or service name");
-    return;
-  }
-  if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
-    toast.error("Unit price must be greater than 0");
-    return;
-  }
+    const sku = customForm.sku.trim().toUpperCase() || "CUSTOM";
+    const id = `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    setCart((prev) => [
+      ...prev,
+      {
+        id,
+        productId: null,
+        sku,
+        title: title.toUpperCase(),
+        brand: "Custom",
+        qty,
+        maxStock: null,
+        retailPrice: unitPrice,
+        wholesalePrice: unitPrice,
+        buyingPrice,
+        customUnitPrice: null,
+        isCustom: true,
+      },
+    ]);
 
-  const sku = customForm.sku.trim().toUpperCase() || "CUSTOM";
-  const id = `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-  setCart((prev) => [
-    ...prev,
-    {
-      id,
-      productId: null,
-      sku,
-      title: title.toUpperCase(),
-      brand: "Custom",
-      qty,
-      maxStock: null,
-      retailPrice: unitPrice,
-      wholesalePrice: unitPrice,
-      buyingPrice,
-      customUnitPrice: null,
-      isCustom: true,
-    },
-  ]);
-
-  setCustomForm({
-    title: "",
-    sku: "",
-    qty: "1",
-    unitPrice: "",
-    buyingPrice: "",
-  });
-  setCustomModalOpen(false);
-  toast.success("Custom item added", {
-    id: `pos-cart-${id}`,
-    description: `${title.toUpperCase()} (${sku}) • Qty: ${qty} × ${fmtPrice(unitPrice)} = ${fmtPrice(qty * unitPrice)}`,
-    duration: 2400,
-  });
-};
+    setCustomForm({
+      title: "",
+      sku: "",
+      qty: "1",
+      unitPrice: "",
+      buyingPrice: "",
+    });
+    setCustomModalOpen(false);
+    toast.success("Custom item added", {
+      id: `pos-cart-${id}`,
+      description: `${title.toUpperCase()} (${sku}) • Qty: ${qty} × ${fmtPrice(unitPrice)} = ${fmtPrice(qty * unitPrice)}`,
+      duration: 2400,
+    });
+  };
 
   const handleClearAll = (showToast = false) => {
     const previousCart = cart;
@@ -1812,11 +1812,10 @@ const handleAddCustomItem = (e: React.FormEvent) => {
                 </p>
               ) : selectedZoneId === "auto" && detectedZone ? (
                 <p
-                  className={`text-[10px] font-medium ${
-                    zoneResolution.matchedBy === "AUTO"
+                  className={`text-[10px] font-medium ${zoneResolution.matchedBy === "AUTO"
                       ? "text-emerald-700"
                       : "text-slate-500"
-                  }`}
+                    }`}
                 >
                   {zoneResolution.matchedBy === "AUTO" ? (
                     <>
