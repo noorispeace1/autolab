@@ -82,6 +82,15 @@ import {
   updateSupplierReturnHandler,
 } from "../controllers/returns.controller";
 
+import {
+  applyInvestorHandler,
+  deleteInvestorHandler,
+  getInvestorByIdHandler,
+  listInvestorsHandler,
+  updateInvestorStatusHandler,
+} from "../controllers/investor.controller";
+import { requireAdmin } from "../middleware/requireAdmin";
+
 export const apiRouter = Router();
 
 apiRouter.get("/health", healthCheck);
@@ -188,3 +197,10 @@ apiRouter.delete("/returns/customer/:id", deleteCustomerReturnHandler);
 apiRouter.post("/returns/supplier", createSupplierReturnHandler);
 apiRouter.patch("/returns/supplier/:id", updateSupplierReturnHandler);
 apiRouter.delete("/returns/supplier/:id", deleteSupplierReturnHandler);
+
+// Investor Applications (Public apply, Admin JWT required for list/view/approve/ban/delete)
+apiRouter.post("/investors/apply", applyInvestorHandler);
+apiRouter.get("/investors", requireAdmin, listInvestorsHandler);
+apiRouter.get("/investors/:id", requireAdmin, getInvestorByIdHandler);
+apiRouter.patch("/investors/:id/status", requireAdmin, updateInvestorStatusHandler);
+apiRouter.delete("/investors/:id", requireAdmin, deleteInvestorHandler);
