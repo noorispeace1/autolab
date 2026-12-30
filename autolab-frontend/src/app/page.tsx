@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Navbar } from "@/components/layout/navbar";
 import { CatalogCtaAndFooter } from "@/components/layout/footer";
 import { HeroSection } from "@/components/home/hero-section";
+import { AutolabVideoText } from "@/components/home/autolab-video-text";
 import { ServiceFeatures } from "@/components/home/service-features";
 import { CategoryShowcase } from "@/components/home/category-showcase";
 import { FlashDeals } from "@/components/home/flash-deals";
@@ -45,6 +46,9 @@ export default async function HomePage() {
 
           {/* Content Sections */}
           <div className="px-3 sm:px-0 space-y-6 lg:space-y-8">
+            {/* Cinematic AUTOLAB Repair Video-in-Text Showcase */}
+            <AutolabVideoText />
+
             {/* 4-Column Service Highlights */}
             <ServiceFeatures />
 

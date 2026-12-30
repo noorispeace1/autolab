@@ -192,12 +192,33 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
   const { logoutUser } = useStore();
   const [activeSection, setActiveSection] =
     useState<AdminSectionKey>("dashboard");
+  const [sectionSwitching, setSectionSwitching] = useState(false);
+  const switchTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [branchId, setBranchId] = useState("all");
   const [range, setRange] = useState<DateRangeKey>("month");
   const [globalSearch, setGlobalSearch] = useState("");
+
+  React.useEffect(() => {
+    return () => {
+      if (switchTimerRef.current) {
+        clearTimeout(switchTimerRef.current);
+      }
+    };
+  }, []);
+
+  const activeSectionLabel = React.useMemo(() => {
+    if (activeSection === "dashboard") return "Dashboard";
+    for (const group of SIDEBAR_GROUPS) {
+      const found = group.items.find((it) => it.key === activeSection);
+      if (found) return found.label;
+    }
+    return "Page";
+  }, [activeSection]);
 
   // TanStack Query for live Dashboard Overview fetching & caching
   const overviewQuery = useQuery({
@@ -209,7 +230,7 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
   const loading = overviewQuery.isPending || overviewQuery.isFetching;
   const apiError = overviewQuery.error
     ? (overviewQuery.error as Error).message ||
-      "Could not connect to Express backend (http://localhost:5000)"
+      "Could not connect to AutoLab backend API"
     : null;
 
   const fetchOverview = () => {
@@ -217,8 +238,16 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
   };
 
   const handleSelectSection = (key: AdminSectionKey) => {
-    setActiveSection(key);
     setMobileMenuOpen(false);
+    if (key === activeSection) return;
+    if (switchTimerRef.current) {
+      clearTimeout(switchTimerRef.current);
+    }
+    setActiveSection(key);
+    setSectionSwitching(true);
+    switchTimerRef.current = setTimeout(() => {
+      setSectionSwitching(false);
+    }, 280);
   };
 
   const renderSidebarContent = (isMobile = false) => (
@@ -300,7 +329,9 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
                     }`}
                   />
                   {!sidebarCollapsed || isMobile ? (
-                    <span className="truncate">{item.label}</span>
+                    <span className="truncate flex-1 text-left min-w-0">
+                      {item.label}
+                    </span>
                   ) : null}
                 </button>
               );
@@ -501,7 +532,15 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
             </div>
           ) : null}
 
-          {activeSection === "dashboard" && loading && !overview ? (
+          {sectionSwitching ? (
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_6px_24px_rgba(15,23,42,0.05)] min-h-[420px] flex items-center justify-center py-20 px-4">
+              <AutoLabSpinner
+                size="lg"
+                label={`${activeSectionLabel} লোড হচ্ছে...`}
+                sublabel="অনুগ্রহ করে একটু অপেক্ষা করুন"
+              />
+            </div>
+          ) : activeSection === "dashboard" && loading && !overview ? (
             <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs py-16">
               <AutoLabSpinner
                 size="lg"
