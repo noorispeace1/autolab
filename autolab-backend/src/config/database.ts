@@ -10,7 +10,20 @@ export function isDatabaseConnected(): boolean {
   return isConnectedFlag;
 }
 
+function isLocalhostDatabaseUrl(url: string): boolean {
+  return /@(localhost|127\.0\.0\.1)(:|\/|$)/i.test(url);
+}
+
 export async function connectDatabase(): Promise<boolean> {
+  const dbUrl = process.env.DATABASE_URL || "";
+  if (process.env.VERCEL === "1" && (!dbUrl || isLocalhostDatabaseUrl(dbUrl))) {
+    isConnectedFlag = false;
+    console.warn(
+      "[PostgreSQL] Skipping localhost DATABASE_URL on Vercel serverless runtime. Running in memory fallback mode until a cloud PostgreSQL DATABASE_URL is configured."
+    );
+    return false;
+  }
+
   try {
     await prisma.$connect();
     await prisma.$queryRaw`SELECT 1`;
