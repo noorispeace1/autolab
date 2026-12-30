@@ -105,6 +105,12 @@ export function HamburgerMenuDrawer({
       icon: Home,
     },
     {
+      href: "/user/dashboard",
+      label: lang === "bn" ? "আমার ড্যাশবোর্ড" : "My Dashboard",
+      icon: User,
+      badge: "NEW",
+    },
+    {
       href: "/admin",
       label: lang === "bn" ? "অ্যাডমিন ড্যাশবোর্ড" : "Admin Dashboard",
       icon: Layers,

@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   Camera,
   ClipboardList,
+  LayoutDashboard,
   LayoutGrid,
   LogOut,
   MessageCircle,
@@ -286,11 +287,19 @@ export function Navbar({
               </Link>
             </div>
 
-            {/* Center: Desktop Hamburger Categories Mega-Menu + Search Bar */}
+            {/* Center: Desktop Dashboard Link + Hamburger Categories Mega-Menu + Search Bar */}
             <div
               ref={desktopSearchRef}
-              className="hidden lg:flex items-center gap-3 flex-1 max-w-3xl min-w-0"
+              className="hidden lg:flex items-center gap-2.5 flex-1 max-w-3xl min-w-0"
             >
+              <Link
+                href="/user/dashboard"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-neutral-700 hover:text-red-600 hover:bg-red-50 transition whitespace-nowrap shrink-0"
+              >
+                <LayoutDashboard className="w-4 h-4 text-red-500" />
+                <span>{lang === "bn" ? "ড্যাশবোর্ড" : "Dashboard"}</span>
+              </Link>
+
               <DesktopCategoriesMegaMenu categories={categories} />
 
               <form onSubmit={handleSearchSubmit} className="flex-1 relative min-w-0">
