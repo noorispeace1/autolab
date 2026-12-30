@@ -32,6 +32,8 @@ import type {
   InvestorsListResponse,
   InvestorStatus,
   ManagedDealerRecord,
+  NotificationsResponse,
+  NotificationType,
   ProductCommissionOverride,
   RefundMethod,
   ReturnsOverviewResponse,
@@ -791,5 +793,54 @@ export const adminApi = {
     return request<{ deleted: boolean }>(`/investors/${id}`, {
       method: "DELETE",
     });
+  },
+
+  // --- Per-User & Role-Based Notifications ---
+  getNotifications(params: {
+    role: "admin" | "user";
+    email?: string;
+    type?: string;
+    limit?: number;
+  }) {
+    const qs = new URLSearchParams({ role: params.role });
+    if (params.email) qs.set("email", params.email);
+    if (params.type && params.type !== "ALL") qs.set("type", params.type);
+    if (params.limit) qs.set("limit", String(params.limit));
+    return request<NotificationsResponse>(`/notifications?${qs}`);
+  },
+  createNotification(payload: {
+    type: NotificationType;
+    audience: "ALL" | "ADMIN" | "USER";
+    targetEmail?: string | null;
+    title: string;
+    message: string;
+    linkSection?: string;
+    linkHref?: string;
+  }) {
+    return request<unknown>("/notifications", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  markNotificationRead(id: string, role: "admin" | "user", email?: string) {
+    return request<{ _id: string; isRead: boolean }>(
+      `/notifications/${encodeURIComponent(id)}/read`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ role, email }),
+      }
+    );
+  },
+  markAllNotificationsRead(role: "admin" | "user", email?: string) {
+    return request<{ updated: number }>("/notifications/read-all", {
+      method: "PATCH",
+      body: JSON.stringify({ role, email }),
+    });
+  },
+  deleteNotification(id: string) {
+    return request<{ deleted: boolean }>(
+      `/notifications/${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    );
   },
 };

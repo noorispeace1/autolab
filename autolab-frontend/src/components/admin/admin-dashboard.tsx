@@ -8,7 +8,6 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   Barcode,
-  Bell,
   Box,
   Building2,
   ChevronDown,
@@ -59,6 +58,7 @@ import { DealerOrders } from "@/components/admin/dealer-orders";
 import { DealerSettings } from "@/components/admin/dealer-settings";
 import { CustomerManagement } from "@/components/admin/customer-management";
 import { InvestorsManagementView } from "@/components/admin/investors-management-view";
+import { NotificationBell } from "@/components/shared/notification-bell";
 import { PosOrderCreator } from "@/components/admin/pos-order-creator";
 import { SalesOrdersView } from "@/components/admin/sales-orders-view";
 import { QuotationsView } from "@/components/admin/quotations-view";
@@ -501,21 +501,11 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
               <span className="hidden xs:inline">POS সেল</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() =>
-                toast.info(
-                  `${lowStockCount} product(s) running low on stock!`
-                )
-              }
-              aria-label="Notifications"
-              className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 cursor-pointer"
-            >
-              <Bell className="w-4 h-4" />
-              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#DC2626] text-white text-[9px] font-bold flex items-center justify-center">
-                {Math.max(1, lowStockCount)}
-              </span>
-            </button>
+            <NotificationBell
+              role="admin"
+              userEmail={user?.email}
+              onNavigateSection={(sec) => handleSelectSection(sec)}
+            />
 
             <div className="hidden xl:flex items-center gap-2 pl-2 pr-3 py-1 rounded-full border border-slate-200 bg-white">
               <span className="w-7 h-7 rounded-full bg-[#DC2626] text-white text-xs font-bold flex items-center justify-center">

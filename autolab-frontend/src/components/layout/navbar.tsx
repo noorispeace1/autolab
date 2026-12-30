@@ -28,6 +28,7 @@ import {
   HamburgerMenuDrawer,
 } from "@/components/layout/hamburger-menu";
 import { CartSheet } from "@/components/layout/cart-sheet";
+import { NotificationBell } from "@/components/shared/notification-bell";
 import { useStore } from "@/context/store-context";
 import { API_BASE_URL, resolveImageUrl } from "@/lib/image-utils";
 import { getDashboardHref, isAdminSession } from "@/lib/role-utils";
@@ -389,6 +390,10 @@ export function Navbar({
               {/* Profile / Auth Button (Visible across mobile & desktop!) */}
               {user ? (
                 <div className="flex items-center gap-1 sm:gap-1.5">
+                  <NotificationBell
+                    role={isAdmin ? "admin" : "user"}
+                    userEmail={user.email}
+                  />
                   <div
                     title={`${user.name} (${user.email})`}
                     className="h-8 sm:h-9 pl-1 pr-1 sm:pl-1.5 sm:pr-3 rounded-full bg-red-50 text-red-600 border border-red-100 flex items-center gap-1.5 text-xs font-semibold max-w-[135px]"

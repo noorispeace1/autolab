@@ -432,6 +432,34 @@ export interface InvestorsListResponse {
   applications: InvestorApplicationRecord[];
 }
 
+export type NotificationType =
+  | "PRODUCT"
+  | "ORDER"
+  | "INVESTOR"
+  | "DEALER"
+  | "SETTLEMENT"
+  | "CUSTOMER"
+  | "STOCK"
+  | "SYSTEM";
+
+export interface NotificationItem {
+  _id: string;
+  type: NotificationType;
+  audience: "ALL" | "ADMIN" | "USER";
+  title: string;
+  message: string;
+  linkSection?: string;
+  linkHref?: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface NotificationsResponse {
+  unreadCount: number;
+  totalCount: number;
+  notifications: NotificationItem[];
+}
+
 export type DealerOrderStatus =
   | "PENDING"
   | "CONFIRMED"

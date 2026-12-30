@@ -32,6 +32,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AutoLabSpinner, PageLoader, Spinner } from "@/components/ui/spinner";
+import { NotificationBell } from "@/components/shared/notification-bell";
 import { useStore } from "@/context/store-context";
 import { adminApi } from "@/lib/admin-api";
 import { isAuthenticatedSession } from "@/lib/role-utils";
@@ -377,6 +378,18 @@ export function UserDashboard() {
         });
 
       clearCart();
+      // Emit personal order notification for this user AND admin
+      void adminApi
+        .createNotification({
+          type: "ORDER",
+          audience: "USER",
+          targetEmail: user?.email || null,
+          title: `Order Confirmed: #${localInvoice.orderNumber}`,
+          message: `Your order of ${localInvoice.items.length} item(s) totaling ৳${totalPrice.toLocaleString("en-BD")} has been placed.`,
+          linkHref: "/user/dashboard",
+        })
+        .catch(() => undefined);
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
       toast.success(
         lang === "bn"
           ? `অর্ডার ${localInvoice.orderNumber} সফলভাবে নিশ্চিত হয়েছে!`
@@ -481,6 +494,8 @@ export function UserDashboard() {
                 Admin Panel →
               </Link>
             )}
+
+            <NotificationBell role="user" userEmail={user?.email} />
 
             <button
               type="button"
