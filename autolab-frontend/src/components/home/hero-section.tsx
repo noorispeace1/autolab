@@ -25,7 +25,7 @@ export function HeroSection({ heroBanners, sideBanners }: HeroSectionProps) {
     if (carouselSlides.length <= 1 || paused) return;
     const timer = setInterval(() => {
       setCurrent((prev) => (prev + 1) % carouselSlides.length);
-    }, 2000);
+    }, 5000);
     return () => clearInterval(timer);
   }, [carouselSlides.length, paused]);
 
