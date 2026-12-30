@@ -41,7 +41,7 @@ import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { useStore } from "@/context/store-context";
 import { resolveImageUrl } from "@/lib/image-utils";
-import { isAdminSession } from "@/lib/role-utils";
+import { getDashboardHref, isAdminSession } from "@/lib/role-utils";
 import type { Category, SiteSettings } from "@/types/catalog";
 
 interface HamburgerDrawerProps {
@@ -100,6 +100,7 @@ export function HamburgerMenuDrawer({
   );
 
   const isAdmin = isAdminSession(user);
+  const dashboardHref = getDashboardHref(user);
 
   const navLinks = [
     {
@@ -118,10 +119,10 @@ export function HamburgerMenuDrawer({
         ]
       : [
           {
-            href: "/user/dashboard",
+            href: dashboardHref,
             label: lang === "bn" ? "আমার ড্যাশবোর্ড" : "My Dashboard",
             icon: User,
-            badge: "USER",
+            badge: user ? "USER" : "LOGIN",
           },
         ]),
     {

@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -30,9 +31,10 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AutoLabSpinner, Spinner } from "@/components/ui/spinner";
+import { AutoLabSpinner, PageLoader, Spinner } from "@/components/ui/spinner";
 import { useStore } from "@/context/store-context";
 import { adminApi } from "@/lib/admin-api";
+import { isAuthenticatedSession } from "@/lib/role-utils";
 import type { AdminOrder } from "@/types/admin";
 
 type DashboardTab = "purchases" | "tracking" | "bag" | "profile";
@@ -133,9 +135,11 @@ function readLocalProfile(): SavedProfile {
 }
 
 export function UserDashboard() {
+  const router = useRouter();
   const qc = useQueryClient();
   const {
     user,
+    authLoading,
     items,
     totalItems,
     totalPrice,
@@ -168,11 +172,25 @@ export function UserDashboard() {
   // Tracking lookup
   const [trackQuery, setTrackQuery] = useState("");
 
+  // Auth guard: require sign-in before accessing User Dashboard
+  useEffect(() => {
+    if (authLoading) return;
+    if (!isAuthenticatedSession(user)) {
+      toast.info(
+        lang === "bn"
+          ? "ড্যাশবোর্ড দেখতে অনুগ্রহ করে সাইন ইন করুন"
+          : "Please sign in to access your dashboard."
+      );
+      router.replace("/auth/login");
+    }
+  }, [authLoading, lang, router, user]);
+
   // Fetch orders from live backend (non-blocking if offline)
   const ordersQuery = useQuery({
     queryKey: ["user-dashboard-orders"],
     queryFn: () => adminApi.getOrders("all", "ALL"),
     retry: 1,
+    enabled: !authLoading && isAuthenticatedSession(user),
   });
 
   // Merge user-local orders + matched backend orders (de-duplicated by orderNumber)
@@ -387,6 +405,20 @@ export function UserDashboard() {
 
   const displayName = user?.name || (lang === "bn" ? "সম্মানিত গ্রাহক" : "Guest Customer");
   const initial = (displayName.trim()[0] || "A").toUpperCase();
+
+  if (authLoading || !isAuthenticatedSession(user)) {
+    return (
+      <PageLoader
+        fullScreen
+        label={
+          lang === "bn"
+            ? "লগইন যাচাই করা হচ্ছে..."
+            : "Checking your account..."
+        }
+        sublabel="AutoLab"
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F8FAFC]">

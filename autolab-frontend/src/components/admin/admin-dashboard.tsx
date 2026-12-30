@@ -49,7 +49,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { AutoLabSpinner, Spinner } from "@/components/ui/spinner";
+import { AutoLabSpinner, PageLoader, Spinner } from "@/components/ui/spinner";
 import { useRouter } from "next/navigation";
 import { SalesPurchaseChart } from "@/components/admin/sales-purchase-chart";
 import { AdminSectionViews } from "@/components/admin/admin-section-views";
@@ -74,7 +74,7 @@ import { StockTransfersView } from "@/components/admin/stock-transfers-view";
 import { SuppliersManagementView } from "@/components/admin/suppliers-management-view";
 import { PurchasesManagementView } from "@/components/admin/purchases-management-view";
 import { adminApi, setStoredAdminToken } from "@/lib/admin-api";
-import { isAdminSession } from "@/lib/role-utils";
+import { isAdminSession, isAuthenticatedSession } from "@/lib/role-utils";
 import { useStore } from "@/context/store-context";
 import type {
   AdminSectionKey,
@@ -214,10 +214,17 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
     };
   }, []);
 
-  // Role guard: if a logged-in regular (non-admin) user opens /admin, redirect to /user/dashboard
+  // Strict auth + role guard:
+  // - Signed out -> redirect to /auth/login
+  // - Regular (non-admin) user -> redirect to /user/dashboard
   React.useEffect(() => {
     if (authLoading) return;
-    if (user && !isAdminSession(user)) {
+    if (!isAuthenticatedSession(user)) {
+      toast.info("Please sign in to access the dashboard.");
+      router.replace("/auth/login");
+      return;
+    }
+    if (!isAdminSession(user)) {
       toast.info("Redirected to your customer dashboard.");
       router.replace("/user/dashboard");
     }
@@ -261,6 +268,16 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
       setSectionSwitching(false);
     }, 280);
   };
+
+  if (authLoading || !isAuthenticatedSession(user) || !isAdminSession(user)) {
+    return (
+      <PageLoader
+        fullScreen
+        label="অ্যাডমিন অনুমোদন যাচাই হচ্ছে..."
+        sublabel="AutoLab Management Portal"
+      />
+    );
+  }
 
   const renderSidebarContent = (isMobile = false) => (
     <div className="flex flex-col h-full bg-white">

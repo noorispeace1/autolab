@@ -298,9 +298,11 @@ export function Navbar({
               <Link
                 href={dashboardHref}
                 title={
-                  isAdmin
-                    ? "Open Admin Dashboard"
-                    : "Open My Customer Dashboard"
+                  !user
+                    ? "Sign in to access your dashboard"
+                    : isAdmin
+                      ? "Open Admin Dashboard"
+                      : "Open My Customer Dashboard"
                 }
                 className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-semibold text-neutral-800 hover:text-red-600 hover:bg-red-50 transition whitespace-nowrap shrink-0"
               >
