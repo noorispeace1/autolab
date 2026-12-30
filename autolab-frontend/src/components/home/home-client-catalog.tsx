@@ -30,6 +30,27 @@ export function HomeClientCatalog({
   const activeFilterLabel =
     brandParam || childCategoryParam || subCategoryParam || categoryParam || null;
 
+  const initialSelection = useMemo(() => {
+    const level: "category" | "subcategory" | "childCategory" | null =
+      childCategoryParam
+        ? "childCategory"
+        : subCategoryParam
+          ? "subcategory"
+          : categoryParam
+            ? "category"
+            : null;
+    const slug = childCategoryParam || subCategoryParam || categoryParam;
+    if (!level || !slug) return null;
+    const match = categories.find(
+      (c) => c.slug.toLowerCase() === slug.toLowerCase()
+    );
+    return {
+      level,
+      slug,
+      title: match?.title || slug.replace(/-/g, " ").toUpperCase(),
+    };
+  }, [categories, categoryParam, childCategoryParam, subCategoryParam]);
+
   const filteredProducts = useMemo(() => {
     if (!activeFilterLabel) return products;
     const needle = activeFilterLabel.toLowerCase();
@@ -70,6 +91,7 @@ export function HomeClientCatalog({
         products={filteredProducts}
         categories={categories}
         selectedCategory={categoryParam}
+        initialSelection={initialSelection}
         totalProducts={activeFilterLabel ? filteredProducts.length : totalProducts}
         activeFilterLabel={activeFilterLabel}
       />

@@ -4,9 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ChevronDown,
   ChevronRight,
-  LayoutGrid,
   Loader2,
   Minus,
   PackageSearch,
@@ -27,6 +25,10 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
+import {
+  DesktopCategoriesMegaMenu,
+  type CategorySelection,
+} from "@/components/layout/hamburger-menu";
 import { useStore } from "@/context/store-context";
 import {
   API_BASE_URL,
@@ -41,8 +43,48 @@ interface ProductGridSectionProps {
   products: Product[];
   categories?: Category[];
   selectedCategory?: string;
+  initialSelection?: CategorySelection | null;
   totalProducts?: number;
   activeFilterLabel?: string | null;
+}
+
+const STOP_WORDS = new Set([
+  "all",
+  "and",
+  "for",
+  "the",
+  "bike",
+  "bikes",
+  "product",
+  "products",
+  "parts",
+  "part",
+]);
+
+function matchesCategorySmart(
+  p: Product,
+  sel: CategorySelection
+): boolean {
+  const slugLower = sel.slug.toLowerCase();
+  if (p.categorySlug?.toLowerCase() === slugLower) return true;
+
+  const titleLower = p.title.toLowerCase();
+  const brandLower = (p.brand || p.manufacturer || "").toLowerCase();
+  const labelLower = sel.title.toLowerCase();
+
+  if (titleLower.includes(labelLower) || titleLower.includes(slugLower.replace(/-/g, " "))) {
+    return true;
+  }
+
+  // Extract meaningful tokens (e.g. "ALL BAJAJ BIKES" -> ["bajaj"])
+  const tokens = labelLower
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 3 && !STOP_WORDS.has(t));
+
+  if (tokens.length === 0) return false;
+  return tokens.some(
+    (tok) => brandLower.includes(tok) || titleLower.includes(tok)
+  );
 }
 
 function buildPageNumbers(current: number, totalPages: number): Array<number | "ellipsis"> {
@@ -69,6 +111,7 @@ export function ProductGridSection({
   products,
   categories = [],
   selectedCategory: initialCategory = "",
+  initialSelection = null,
   totalProducts,
   activeFilterLabel,
 }: ProductGridSectionProps) {
@@ -76,9 +119,21 @@ export function ProductGridSection({
   const sectionRef = useRef<HTMLElement>(null);
 
   const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [selectedCategory, setSelectedCategory] = useState(
-    initialCategory || "ALL"
-  );
+  const [categorySelection, setCategorySelection] =
+    useState<CategorySelection | null>(() => {
+      if (initialSelection) return initialSelection;
+      if (initialCategory) {
+        const match = categories.find(
+          (c) => c.slug.toLowerCase() === initialCategory.toLowerCase()
+        );
+        return {
+          level: "category",
+          slug: initialCategory,
+          title: match?.title || initialCategory,
+        };
+      }
+      return null;
+    });
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -106,50 +161,24 @@ export function ProductGridSection({
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  // Unique active category options for dropdown
-  const categoryOptions = useMemo(() => {
-    const seen = new Set<string>();
-    const opts: Array<{ value: string; label: string }> = [];
+  const activeCategoryLabel = categorySelection?.title || null;
+  const isCategoryFiltered = Boolean(categorySelection);
+  const derivedFilterQuery = useMemo(() => {
+    if (!categorySelection) return "";
+    if (categorySelection.level === "category") return categorySelection.title;
+    // Strip generic words ("ALL BAJAJ BIKES" -> "BAJAJ") for sharper backend search
+    const clean = categorySelection.title
+      .split(/\s+/)
+      .filter((w) => w.length >= 3 && !STOP_WORDS.has(w.toLowerCase()))
+      .join(" ");
+    return clean || categorySelection.title;
+  }, [categorySelection]);
 
-    for (const cat of categories) {
-      if (cat.status === "HIDDEN") continue;
-      if (typeof cat.level === "number" && cat.level > 0) continue;
-      const val = (cat.slug || cat.title).trim();
-      const label = (cat.title || cat.name || cat.slug).trim();
-      if (!val || seen.has(val.toLowerCase())) continue;
-      seen.add(val.toLowerCase());
-      opts.push({ value: val, label });
-    }
-
-    // Fallback: collect from product categorySlug if categories list wasn't provided
-    if (opts.length === 0) {
-      for (const p of products) {
-        const val = (p.categorySlug || "").trim();
-        if (!val || seen.has(val.toLowerCase())) continue;
-        seen.add(val.toLowerCase());
-        opts.push({
-          value: val,
-          label: val.replace(/-/g, " ").toUpperCase(),
-        });
-      }
-    }
-
-    return opts;
-  }, [categories, products]);
-
-  const activeCategoryLabel = useMemo(() => {
-    if (selectedCategory === "ALL") return null;
-    return (
-      categoryOptions.find((c) => c.value === selectedCategory)?.label ||
-      selectedCategory
-    );
-  }, [categoryOptions, selectedCategory]);
-
-  const isCategoryFiltered = selectedCategory !== "ALL";
-  const effectiveQuery = debouncedSearch || activeFilterLabel || "";
+  const effectiveQuery =
+    debouncedSearch || derivedFilterQuery || activeFilterLabel || "";
   const shouldFetchRemote =
     currentPage > 1 || debouncedSearch.length > 0 || isCategoryFiltered;
-  const requestKey = `${currentPage}::${selectedCategory}::${effectiveQuery}`;
+  const requestKey = `${currentPage}::${categorySelection?.level ?? ""}::${categorySelection?.slug ?? ""}::${effectiveQuery}`;
 
   // Fetch paginated / searched / category-filtered products from live API
   useEffect(() => {
@@ -163,8 +192,8 @@ export function ProductGridSection({
           page: String(currentPage),
           limit: String(PAGE_SIZE),
         });
-        if (isCategoryFiltered) {
-          params.set("category", selectedCategory);
+        if (categorySelection) {
+          params.set(categorySelection.level, categorySelection.slug);
         }
         if (effectiveQuery) {
           params.set("q", effectiveQuery);
@@ -215,27 +244,20 @@ export function ProductGridSection({
       controller.abort();
     };
   }, [
+    categorySelection,
     currentPage,
     effectiveQuery,
-    isCategoryFiltered,
     requestKey,
-    selectedCategory,
     shouldFetchRemote,
   ]);
 
   // Local filtered fallback so instant category/search browsing always feels snappy
   const localFiltered = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    const catSlug = selectedCategory.toLowerCase();
-    const catText = (activeCategoryLabel || "").toLowerCase();
 
     return products.filter((p) => {
-      if (isCategoryFiltered) {
-        const matchesCat =
-          p.categorySlug?.toLowerCase() === catSlug ||
-          p.title.toLowerCase().includes(catText) ||
-          p.title.toLowerCase().includes(catSlug.replace(/-/g, " "));
-        if (!matchesCat) return false;
+      if (categorySelection && !matchesCategorySmart(p, categorySelection)) {
+        return false;
       }
       if (!q) return true;
       return (
@@ -244,13 +266,7 @@ export function ProductGridSection({
         (p.partNumber && p.partNumber.toLowerCase().includes(q))
       );
     });
-  }, [
-    activeCategoryLabel,
-    isCategoryFiltered,
-    products,
-    searchTerm,
-    selectedCategory,
-  ]);
+  }, [categorySelection, products, searchTerm]);
 
   const usingFreshRemote =
     shouldFetchRemote && remotePageData && remotePageData.key === requestKey;
@@ -318,7 +334,7 @@ export function ProductGridSection({
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedCategory("ALL");
+                  setCategorySelection(null);
                   setCurrentPage(1);
                 }}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-50 text-red-600 border border-red-200 text-xs font-semibold hover:bg-red-100 transition cursor-pointer"
@@ -343,30 +359,19 @@ export function ProductGridSection({
           </p>
         </div>
 
-        {/* Right Controls: Category Filter + Inline Search Input + View All */}
+        {/* Right Controls: Hamburger 3-Level Categories Mega-Menu + Search + View All */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
-          {/* Category-wise Filter Dropdown */}
-          <div className="relative w-full sm:w-48 lg:w-52 shrink-0">
-            <LayoutGrid className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-red-500 pointer-events-none" />
-            <select
-              value={selectedCategory}
-              onChange={(e) => {
-                setSelectedCategory(e.target.value);
+          <div className="w-full sm:w-auto shrink-0">
+            <DesktopCategoriesMegaMenu
+              categories={categories}
+              variant="filter"
+              popoverAlign="left"
+              selectedLabel={activeCategoryLabel}
+              onSelectCategory={(sel) => {
+                setCategorySelection(sel);
                 setCurrentPage(1);
               }}
-              aria-label="Filter products by category"
-              className="w-full h-9 pl-9 pr-8 rounded-lg border border-neutral-300 bg-white text-base sm:text-sm font-medium text-neutral-800 focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/20 shadow-2xs appearance-none truncate cursor-pointer transition"
-            >
-              <option value="ALL">
-                {lang === "bn" ? "সকল ক্যাটাগরি" : "All Categories"}
-              </option>
-              {categoryOptions.map((cat) => (
-                <option key={cat.value} value={cat.value}>
-                  {cat.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400 pointer-events-none" />
+            />
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -408,7 +413,7 @@ export function ProductGridSection({
             <button
               type="button"
               onClick={() => {
-                setSelectedCategory("ALL");
+                setCategorySelection(null);
                 setSearchTerm("");
                 setDebouncedSearch("");
                 setCurrentPage(1);
@@ -442,7 +447,7 @@ export function ProductGridSection({
           </p>
           <Button
             onClick={() => {
-              setSelectedCategory("ALL");
+              setCategorySelection(null);
               setSearchTerm("");
               setDebouncedSearch("");
               setCurrentPage(1);

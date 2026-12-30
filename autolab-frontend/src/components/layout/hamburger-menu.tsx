@@ -489,20 +489,49 @@ export function HamburgerMenuDrawer({
   );
 }
 
+export interface CategorySelection {
+  level: "category" | "subcategory" | "childCategory";
+  slug: string;
+  title: string;
+}
+
 interface DesktopCategoriesMenuProps {
   categories: Category[];
+  selectedLabel?: string | null;
+  onSelectCategory?: (selection: CategorySelection) => void;
+  variant?: "navbar" | "filter";
+  popoverAlign?: "left" | "right";
 }
 
 export function DesktopCategoriesMegaMenu({
   categories,
+  selectedLabel,
+  onSelectCategory,
+  variant = "navbar",
+  popoverAlign = "left",
 }: DesktopCategoriesMenuProps) {
   const [open, setOpen] = useState(false);
   const [activeMainId, setActiveMainId] = useState<string | null>(null);
   const [activeSubId, setActiveSubId] = useState<string | null>(null);
+  const containerRef = React.useRef<HTMLDivElement>(null);
   const closeTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
   const { lang } = useStore();
+
+  React.useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [open]);
 
   const mainCategories = useMemo(
     () =>
@@ -554,46 +583,78 @@ export function DesktopCategoriesMegaMenu({
     }, 160);
   };
 
+  const handlePick = (sel: CategorySelection) => {
+    onSelectCategory?.(sel);
+    setOpen(false);
+  };
+
+  const isFilter = variant === "filter";
+
   return (
     <div
+      ref={containerRef}
       className="relative"
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
+      onMouseEnter={isFilter ? undefined : handleMouseEnter}
+      onMouseLeave={isFilter ? undefined : handleMouseLeave}
     >
       <button
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          setOpen((prev) => {
+            const next = !prev;
+            if (next && !activeMainId && mainCategories[0]) {
+              setActiveMainId(mainCategories[0]._id);
+            }
+            return next;
+          });
+        }}
         aria-expanded={open}
         aria-label="Toggle categories hamburger menu"
-        className={`flex items-center gap-2 px-3 py-2 font-medium text-sm whitespace-nowrap rounded-lg transition cursor-pointer ${
-          open
-            ? "text-red-600 bg-red-50"
-            : "text-neutral-700 hover:text-red-600 hover:bg-neutral-50"
-        }`}
+        className={
+          isFilter
+            ? `flex items-center justify-between gap-2 h-9 px-3 w-full sm:w-auto sm:min-w-[165px] max-w-full rounded-lg border text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer shadow-2xs ${
+                open || selectedLabel
+                  ? "text-red-600 bg-red-50 border-red-300"
+                  : "text-neutral-800 bg-white border-neutral-300 hover:border-red-400 hover:text-red-600"
+              }`
+            : `flex items-center gap-2 px-3 py-2 font-medium text-sm whitespace-nowrap rounded-lg transition cursor-pointer ${
+                open
+                  ? "text-red-600 bg-red-50"
+                  : "text-neutral-700 hover:text-red-600 hover:bg-neutral-50"
+              }`
+        }
       >
-        <svg
-          className="w-5 h-5"
-          fill="currentColor"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-        >
-          <rect y="4" width="22" height="2" rx="1" />
-          <rect y="11" width="22" height="2" rx="1" />
-          <rect y="18" width="22" height="2" rx="1" />
-        </svg>
-        <span>{lang === "bn" ? "ক্যাটাগরি" : "Categories"}</span>
+        <span className="flex items-center gap-2 min-w-0">
+          <svg
+            className={isFilter ? "w-4 h-4 shrink-0 text-red-500" : "w-5 h-5"}
+            fill="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <rect y="4" width="22" height="2" rx="1" />
+            <rect y="11" width="22" height="2" rx="1" />
+            <rect y="18" width="22" height="2" rx="1" />
+          </svg>
+          <span className="truncate max-w-[150px] sm:max-w-[170px]">
+            {selectedLabel || (lang === "bn" ? "ক্যাটাগরি" : "Categories")}
+          </span>
+        </span>
         <ChevronDown
-          className={`w-4 h-4 transition-transform duration-200 ${
+          className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
             open ? "rotate-180" : ""
           }`}
         />
       </button>
 
       {open ? (
-        <div className="absolute left-0 top-full pt-2 z-50 animate-in fade-in-0 zoom-in-95 duration-150">
-          <div className="bg-white rounded-xl shadow-2xl border border-neutral-200 flex overflow-hidden min-h-[340px] max-h-[75vh] max-w-[calc(100vw-2rem)] lg:max-w-[740px] xl:max-w-[810px] ring-1 ring-black/5">
+        <div
+          className={`absolute top-full pt-2 z-50 animate-in fade-in-0 zoom-in-95 duration-150 ${
+            popoverAlign === "right" ? "right-0" : "left-0"
+          }`}
+        >
+          <div className="bg-white rounded-xl shadow-2xl border border-neutral-200 flex overflow-x-auto min-h-[300px] sm:min-h-[340px] max-h-[70vh] max-w-[calc(100vw-2rem)] lg:max-w-[740px] xl:max-w-[810px] ring-1 ring-black/5">
             {/* Column 1: Main Categories */}
-            <div className="w-[235px] xl:w-[270px] shrink-0 overflow-y-auto border-r border-neutral-100 bg-neutral-50/50 py-2">
+            <div className="w-[215px] sm:w-[235px] xl:w-[270px] shrink-0 overflow-y-auto border-r border-neutral-100 bg-neutral-50/50 py-2">
               <div className="px-3.5 py-1.5 text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
                 Main Categories
               </div>
@@ -601,6 +662,42 @@ export function DesktopCategoriesMegaMenu({
                 const isActive = activeMainId === cat._id;
                 const hasSub = getSubCategories(cat._id).length > 0;
                 const thumb = resolveImageUrl(cat.images?.[0]);
+
+                const itemContent = (
+                  <>
+                    <span className="flex items-center gap-2.5 flex-1 min-w-0">
+                      {thumb ? (
+                        <span className="relative w-8 h-8 rounded-md overflow-hidden bg-white shrink-0 border border-neutral-200/70 p-0.5 block">
+                          <Image
+                            src={thumb}
+                            alt={cat.title}
+                            fill
+                            sizes="32px"
+                            className="object-contain"
+                          />
+                        </span>
+                      ) : null}
+                      <span className="truncate text-xs sm:text-sm font-medium">
+                        {cat.title}
+                      </span>
+                    </span>
+                    {hasSub ? (
+                      <ChevronRight
+                        className={`w-4 h-4 shrink-0 transition-transform ${
+                          isActive
+                            ? "text-white translate-x-0.5"
+                            : "text-neutral-400 group-hover:text-neutral-600"
+                        }`}
+                      />
+                    ) : null}
+                  </>
+                );
+
+                const cls = `w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left transition group cursor-pointer ${
+                  isActive
+                    ? "bg-red-600 text-white font-medium shadow-xs"
+                    : "text-neutral-800 hover:bg-neutral-100"
+                }`;
 
                 return (
                   <div
@@ -611,41 +708,29 @@ export function DesktopCategoriesMegaMenu({
                     }}
                     className="px-1.5 py-0.5"
                   >
-                    <Link
-                      href={`/?category=${encodeURIComponent(cat.slug)}#featured`}
-                      onClick={() => setOpen(false)}
-                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left transition group ${
-                        isActive
-                          ? "bg-red-600 text-white font-medium shadow-xs"
-                          : "text-neutral-800 hover:bg-neutral-100"
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5 flex-1 min-w-0">
-                        {thumb ? (
-                          <span className="relative w-8 h-8 rounded-md overflow-hidden bg-white shrink-0 border border-neutral-200/70 p-0.5 block">
-                            <Image
-                              src={thumb}
-                              alt={cat.title}
-                              fill
-                              sizes="32px"
-                              className="object-contain"
-                            />
-                          </span>
-                        ) : null}
-                        <span className="truncate text-xs sm:text-sm font-medium">
-                          {cat.title}
-                        </span>
-                      </span>
-                      {hasSub ? (
-                        <ChevronRight
-                          className={`w-4 h-4 shrink-0 transition-transform ${
-                            isActive
-                              ? "text-white translate-x-0.5"
-                              : "text-neutral-400 group-hover:text-neutral-600"
-                          }`}
-                        />
-                      ) : null}
-                    </Link>
+                    {onSelectCategory ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handlePick({
+                            level: "category",
+                            slug: cat.slug,
+                            title: cat.title,
+                          })
+                        }
+                        className={cls}
+                      >
+                        {itemContent}
+                      </button>
+                    ) : (
+                      <Link
+                        href={`/?category=${encodeURIComponent(cat.slug)}#featured`}
+                        onClick={() => setOpen(false)}
+                        className={cls}
+                      >
+                        {itemContent}
+                      </Link>
+                    )}
                   </div>
                 );
               })}
@@ -653,7 +738,7 @@ export function DesktopCategoriesMegaMenu({
 
             {/* Column 2: Sub Categories */}
             {activeMainId && activeSubCategories.length > 0 ? (
-              <div className="w-[225px] xl:w-[265px] shrink-0 overflow-y-auto border-r border-neutral-100 bg-white py-2">
+              <div className="w-[205px] sm:w-[225px] xl:w-[265px] shrink-0 overflow-y-auto border-r border-neutral-100 bg-white py-2">
                 <div className="px-3.5 py-1.5 text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
                   Sub Categories
                 </div>
@@ -662,45 +747,71 @@ export function DesktopCategoriesMegaMenu({
                   const hasChild = getChildCategories(sub._id).length > 0;
                   const thumb = resolveImageUrl(sub.images?.[0]);
 
+                  const subContent = (
+                    <>
+                      <span className="flex items-center gap-2.5 flex-1 min-w-0">
+                        {thumb ? (
+                          <span className="relative w-7 h-7 rounded-md overflow-hidden bg-neutral-50 shrink-0 border border-neutral-100 block">
+                            <Image
+                              src={thumb}
+                              alt={sub.title}
+                              fill
+                              sizes="28px"
+                              className="object-contain"
+                            />
+                          </span>
+                        ) : null}
+                        <span className="truncate text-xs sm:text-sm">
+                          {sub.title}
+                        </span>
+                      </span>
+                      {hasChild ? (
+                        <ChevronRight
+                          className={`w-4 h-4 shrink-0 transition-transform ${
+                            isActive
+                              ? "text-red-600 translate-x-0.5"
+                              : "text-neutral-300 group-hover:text-neutral-500"
+                          }`}
+                        />
+                      ) : null}
+                    </>
+                  );
+
+                  const subCls = `w-full flex items-center justify-between px-3 py-2 rounded-lg text-left transition group cursor-pointer ${
+                    isActive
+                      ? "bg-red-50 text-red-600 font-semibold"
+                      : "text-neutral-700 hover:bg-neutral-50"
+                  }`;
+
                   return (
                     <div
                       key={sub._id}
                       onMouseEnter={() => setActiveSubId(sub._id)}
                       className="px-1.5 py-0.5"
                     >
-                      <Link
-                        href={`/?subcategory=${encodeURIComponent(sub.slug)}#featured`}
-                        onClick={() => setOpen(false)}
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-left transition group ${
-                          isActive
-                            ? "bg-red-50 text-red-600 font-semibold"
-                            : "text-neutral-700 hover:bg-neutral-50"
-                        }`}
-                      >
-                        <span className="flex items-center gap-2.5 flex-1 min-w-0">
-                          {thumb ? (
-                            <span className="relative w-7 h-7 rounded-md overflow-hidden bg-neutral-50 shrink-0 border border-neutral-100 block">
-                              <Image
-                                src={thumb}
-                                alt={sub.title}
-                                fill
-                                sizes="28px"
-                                className="object-contain"
-                              />
-                            </span>
-                          ) : null}
-                          <span className="truncate text-sm">{sub.title}</span>
-                        </span>
-                        {hasChild ? (
-                          <ChevronRight
-                            className={`w-4 h-4 shrink-0 transition-transform ${
-                              isActive
-                                ? "text-red-600 translate-x-0.5"
-                                : "text-neutral-300 group-hover:text-neutral-500"
-                            }`}
-                          />
-                        ) : null}
-                      </Link>
+                      {onSelectCategory ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handlePick({
+                              level: "subcategory",
+                              slug: sub.slug,
+                              title: sub.title,
+                            })
+                          }
+                          className={subCls}
+                        >
+                          {subContent}
+                        </button>
+                      ) : (
+                        <Link
+                          href={`/?subcategory=${encodeURIComponent(sub.slug)}#featured`}
+                          onClick={() => setOpen(false)}
+                          className={subCls}
+                        >
+                          {subContent}
+                        </Link>
+                      )}
                     </div>
                   );
                 })}
@@ -709,24 +820,48 @@ export function DesktopCategoriesMegaMenu({
 
             {/* Column 3: Child Categories */}
             {activeSubId && activeChildCategories.length > 0 ? (
-              <div className="w-[215px] xl:w-[255px] shrink-0 overflow-y-auto bg-neutral-50/40 py-2">
+              <div className="w-[195px] sm:w-[215px] xl:w-[255px] shrink-0 overflow-y-auto bg-neutral-50/40 py-2">
                 <div className="px-3.5 py-1.5 text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
                   Models & Parts
                 </div>
                 <div className="px-2 space-y-0.5">
-                  {activeChildCategories.map((child) => (
-                    <Link
-                      key={child._id}
-                      href={`/?childCategory=${encodeURIComponent(child.slug)}#featured`}
-                      onClick={() => setOpen(false)}
-                      className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-red-50 text-sm text-neutral-700 hover:text-red-600 transition group"
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-neutral-300 group-hover:bg-red-500 transition-colors" />
-                      <span className="truncate flex-1 font-medium text-xs sm:text-sm">
-                        {child.title}
-                      </span>
-                    </Link>
-                  ))}
+                  {activeChildCategories.map((child) => {
+                    const childCls =
+                      "w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-red-50 text-sm text-neutral-700 hover:text-red-600 transition group cursor-pointer text-left";
+                    const childInner = (
+                      <>
+                        <span className="w-1.5 h-1.5 rounded-full bg-neutral-300 group-hover:bg-red-500 transition-colors shrink-0" />
+                        <span className="truncate flex-1 font-medium text-xs sm:text-sm">
+                          {child.title}
+                        </span>
+                      </>
+                    );
+                    return onSelectCategory ? (
+                      <button
+                        key={child._id}
+                        type="button"
+                        onClick={() =>
+                          handlePick({
+                            level: "childCategory",
+                            slug: child.slug,
+                            title: child.title,
+                          })
+                        }
+                        className={childCls}
+                      >
+                        {childInner}
+                      </button>
+                    ) : (
+                      <Link
+                        key={child._id}
+                        href={`/?childCategory=${encodeURIComponent(child.slug)}#featured`}
+                        onClick={() => setOpen(false)}
+                        className={childCls}
+                      >
+                        {childInner}
+                      </Link>
+                    );
+                  })}
                 </div>
               </div>
             ) : null}
