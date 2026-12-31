@@ -47,7 +47,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { adminApi } from "@/lib/admin-api";
+import { DesktopCategoriesMegaMenu } from "@/components/layout/hamburger-menu";
 import { PosItemDetailsSheet } from "@/components/admin/pos-item-details-sheet";
+import type { Category } from "@/types/catalog";
 import type {
   AdminBranch,
   AdminCustomer,
@@ -260,8 +262,8 @@ export function PosOrderCreator({
   });
 
   const categoriesQuery = useQuery({
-    queryKey: ["admin", "categories", 0],
-    queryFn: () => adminApi.getCategories(0),
+    queryKey: ["admin", "categories", "all"],
+    queryFn: () => adminApi.getCategories(),
   });
 
   const zonesQuery = useQuery({
@@ -1193,8 +1195,29 @@ export function PosOrderCreator({
               </button>
             </div>
 
-            {/* Horizontal Scrollable Category Chip Bar */}
+            {/* Horizontal Scrollable Category Chip Bar + Navbar Categories Mega Menu */}
             <div className="relative flex items-center gap-1.5">
+              <div className="shrink-0">
+                <DesktopCategoriesMegaMenu
+                  categories={(categoriesQuery.data ?? []).map(
+                    (c): Category => ({
+                      _id: c._id,
+                      title: c.title,
+                      slug: c.slug,
+                      level: c.level,
+                      parentId: c.parentId,
+                      status: c.status,
+                    })
+                  )}
+                  variant="filter"
+                  selectedLabel={
+                    selectedCategory === "ALL" ? null : selectedCategory
+                  }
+                  onSelectCategory={(sel) =>
+                    setSelectedCategory(sel.title || "ALL")
+                  }
+                />
+              </div>
               <button
                 type="button"
                 aria-label="Scroll categories left"

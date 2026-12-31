@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
@@ -202,6 +202,41 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // Restore saved admin page BEFORE persisting so we never overwrite with "dashboard"
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get("section") as AdminSectionKey | null;
+      const fromStorage = localStorage.getItem(
+        "autolab_admin_active_section"
+      ) as AdminSectionKey | null;
+      const saved = fromUrl || fromStorage;
+      if (saved) {
+        setActiveSection(saved);
+      }
+    } catch {
+      // Ignore storage/URL errors
+    } finally {
+      // setSectionReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    // if (!sectionReady) return;
+    try {
+      localStorage.setItem("autolab_admin_active_section", activeSection);
+      const url = new URL(window.location.href);
+      if (activeSection === "dashboard") {
+        url.searchParams.delete("section");
+      } else {
+        url.searchParams.set("section", activeSection);
+      }
+      window.history.replaceState({}, "", url.toString());
+    } catch {
+      // Ignore storage/URL errors
+    }
+  }, [activeSection]);
+
   const [branchId, setBranchId] = useState("all");
   const [range, setRange] = useState<DateRangeKey>("month");
   const [globalSearch, setGlobalSearch] = useState("");
@@ -249,7 +284,7 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
   const loading = overviewQuery.isPending || overviewQuery.isFetching;
   const apiError = overviewQuery.error
     ? (overviewQuery.error as Error).message ||
-      "Could not connect to AutoLab backend API"
+    "Could not connect to AutoLab backend API"
     : null;
 
   const fetchOverview = () => {
@@ -319,11 +354,10 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
         <button
           type="button"
           onClick={() => handleSelectSection("dashboard")}
-          className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition cursor-pointer ${
-            activeSection === "dashboard"
-              ? "bg-[#DC2626] text-white shadow-[0_6px_16px_rgba(220,38,38,0.28)]"
-              : "text-slate-700 hover:bg-red-50 hover:text-[#DC2626]"
-          } ${sidebarCollapsed && !isMobile ? "justify-center px-2" : ""}`}
+          className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition cursor-pointer ${activeSection === "dashboard"
+            ? "bg-[#DC2626] text-white shadow-[0_6px_16px_rgba(220,38,38,0.28)]"
+            : "text-slate-700 hover:bg-red-50 hover:text-[#DC2626]"
+            } ${sidebarCollapsed && !isMobile ? "justify-center px-2" : ""}`}
         >
           <LayoutGrid className="w-[18px] h-[18px] shrink-0" />
           {!sidebarCollapsed || isMobile ? <span>Dashboard</span> : null}
@@ -346,16 +380,14 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
                   type="button"
                   title={item.label}
                   onClick={() => handleSelectSection(item.key)}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition cursor-pointer ${
-                    isActive
-                      ? "bg-[#FEF2F2] text-[#DC2626] font-semibold"
-                      : "text-slate-700 hover:bg-slate-50 hover:text-[#DC2626]"
-                  } ${sidebarCollapsed && !isMobile ? "justify-center px-2" : ""}`}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition cursor-pointer ${isActive
+                    ? "bg-[#FEF2F2] text-[#DC2626] font-semibold"
+                    : "text-slate-700 hover:bg-slate-50 hover:text-[#DC2626]"
+                    } ${sidebarCollapsed && !isMobile ? "justify-center px-2" : ""}`}
                 >
                   <Icon
-                    className={`w-[17px] h-[17px] shrink-0 ${
-                      isActive ? "text-[#DC2626]" : "text-slate-500"
-                    }`}
+                    className={`w-[17px] h-[17px] shrink-0 ${isActive ? "text-[#DC2626]" : "text-slate-500"
+                      }`}
                   />
                   {!sidebarCollapsed || isMobile ? (
                     <span className="truncate flex-1 text-left min-w-0">
@@ -412,9 +444,8 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
     <div className="min-h-dvh flex bg-[#F4F7FA] text-slate-900 overflow-x-clip">
       {/* Desktop Fixed Left Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 border-r border-slate-200/80 bg-white sticky top-0 h-dvh transition-all duration-200 z-30 ${
-          sidebarCollapsed ? "w-[74px]" : "w-[252px]"
-        }`}
+        className={`hidden lg:flex flex-col shrink-0 border-r border-slate-200/80 bg-white sticky top-0 h-dvh transition-all duration-200 z-30 ${sidebarCollapsed ? "w-[74px]" : "w-[252px]"
+          }`}
       >
         {renderSidebarContent(false)}
       </aside>
@@ -582,11 +613,10 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
                       </h2>
                       {overview ? (
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                            overview.database === "postgresql"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : "bg-indigo-50 text-indigo-700 border-indigo-200"
-                          }`}
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${overview.database === "postgresql"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-indigo-50 text-indigo-700 border-indigo-200"
+                            }`}
                         >
                           {overview.database === "postgresql"
                             ? "PostgreSQL + Prisma Live"
@@ -626,11 +656,10 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
                         key={opt.key}
                         type="button"
                         onClick={() => setRange(opt.key)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
-                          range === opt.key
-                            ? "bg-white text-slate-900 shadow-xs"
-                            : "text-slate-600 hover:text-slate-900"
-                        }`}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${range === opt.key
+                          ? "bg-white text-slate-900 shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                          }`}
                       >
                         {opt.label}
                       </button>
@@ -817,13 +846,12 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
                             </td>
                             <td className="px-4 py-2.5">
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                  o.status === "COMPLETED"
-                                    ? "bg-emerald-50 text-emerald-700"
-                                    : o.status === "RETURNED"
-                                      ? "bg-red-50 text-red-700"
-                                      : "bg-amber-50 text-amber-700"
-                                }`}
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${o.status === "COMPLETED"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : o.status === "RETURNED"
+                                    ? "bg-red-50 text-red-700"
+                                    : "bg-amber-50 text-amber-700"
+                                  }`}
                               >
                                 {o.status}
                               </span>
@@ -926,12 +954,12 @@ export function AdminDashboard({ logoUrl }: AdminDashboardProps) {
               key={activeSection}
               initialTab={
                 activeSection.replace("customers-", "") as
-                  | "all"
-                  | "apps"
-                  | "website"
-                  | "wholesale"
-                  | "retail"
-                  | "dealer"
+                | "all"
+                | "apps"
+                | "website"
+                | "wholesale"
+                | "retail"
+                | "dealer"
               }
               onOpenPos={() => setActiveSection("pos")}
               onDataChanged={fetchOverview}

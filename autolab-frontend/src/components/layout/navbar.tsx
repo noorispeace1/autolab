@@ -66,8 +66,13 @@ export function Navbar({
     user,
     logoutUser,
   } = useStore();
-  const dashboardHref = getDashboardHref(user);
-  const isAdmin = isAdminSession(user);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  const safeUser = mounted ? user : null;
+  const dashboardHref = getDashboardHref(safeUser);
+  const isAdmin = isAdminSession(safeUser);
   const [scrolled, setScrolled] = useState(false);
   const [placeholderIdx, setPlaceholderIdx] = useState(0);
   const [query, setQuery] = useState("");
