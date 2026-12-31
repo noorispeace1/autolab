@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import type { Request, Response } from "express";
-import { env } from "../config/env";
-import { isDatabaseConnected } from "../config/database";
-import { addNotification } from "../services/notificationStore";
+import { env } from "../../../config/env";
+import { isDatabaseConnected } from "../../../config/database";
+import { addNotification } from "../notifications/notification.service";
 import {
   createBranch,
   createCustomer,
@@ -30,7 +30,7 @@ import {
   updateProduct,
   updateProductImage,
   updateProductStock,
-} from "../services/dataStore";
+} from "./core.service";
 
 export async function healthCheck(_req: Request, res: Response) {
   res.json({

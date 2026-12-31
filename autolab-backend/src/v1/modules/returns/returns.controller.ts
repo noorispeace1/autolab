@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import type { Request, Response } from "express";
-import { env } from "../config/env";
+import { env } from "../../../config/env";
 import {
   createCustomerReturn,
   createSupplierReturn,
@@ -10,7 +10,7 @@ import {
   updateCustomerReturn,
   updateSupplierReturn,
   type ReturnProcessorInfo,
-} from "../services/returnsStore";
+} from "./returns.service";
 
 function resolveProcessor(req: Request): ReturnProcessorInfo {
   const authHeader = req.headers.authorization;

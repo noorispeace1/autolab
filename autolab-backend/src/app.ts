@@ -3,7 +3,7 @@ import express from "express";
 import morgan from "morgan";
 import { env } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
-import { apiRouter } from "./routes";
+import { apiRouter } from "./v1/routes";
 
 export function createApp() {
   const app = express();

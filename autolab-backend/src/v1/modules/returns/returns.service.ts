@@ -8,7 +8,7 @@ import {
   listReturnedOrdersRaw,
   syncOrderReturnState,
   updatePurchaseStatusInStore,
-} from "./dataStore";
+} from "../core/core.service";
 
 export type CustomerReturnStatus =
   | "RETURNED"

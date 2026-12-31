@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { addNotification } from "../services/notificationStore";
+import { addNotification } from "../notifications/notification.service";
 import {
   bulkApplyProductCommission,
   createDealerOrder,
@@ -20,7 +20,7 @@ import {
   updateSettlementStatus,
   updateTierSettings,
   upsertTierSetting,
-} from "../services/dealershipStore";
+} from "./dealership.service";
 
 export async function getDealershipOverviewHandler(req: Request, res: Response) {
   const data = getDealershipOverview({

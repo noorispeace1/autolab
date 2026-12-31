@@ -7,7 +7,7 @@ import {
   markNotificationRead,
   type NotificationAudience,
   type NotificationType,
-} from "../services/notificationStore";
+} from "./notification.service";
 
 function parseRole(raw: unknown): "admin" | "user" {
   return String(raw || "").toLowerCase() === "admin" ? "admin" : "user";

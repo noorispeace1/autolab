@@ -28,7 +28,7 @@ import {
   updateProductHandler,
   updateProductImageHandler,
   updateStockHandler,
-} from "../controllers/api.controller";
+} from "../modules/core/core.controller";
 
 import {
   createBrandHandler,
@@ -48,7 +48,7 @@ import {
   resolveZoneHandler,
   toggleCouponHandler,
   updateReviewStatusHandler,
-} from "../controllers/catalog.controller";
+} from "../modules/catalog/catalog.controller";
 
 import {
   bulkProductOverrideHandler,
@@ -70,7 +70,7 @@ import {
   updateSettlementStatusHandler,
   updateTierSettingsHandler,
   upsertTierSettingHandler,
-} from "../controllers/dealership.controller";
+} from "../modules/dealership/dealership.controller";
 
 import {
   createCustomerReturnHandler,
@@ -80,7 +80,7 @@ import {
   getReturnsOverviewHandler,
   updateCustomerReturnHandler,
   updateSupplierReturnHandler,
-} from "../controllers/returns.controller";
+} from "../modules/returns/returns.controller";
 
 import {
   applyInvestorHandler,
@@ -88,15 +88,15 @@ import {
   getInvestorByIdHandler,
   listInvestorsHandler,
   updateInvestorStatusHandler,
-} from "../controllers/investor.controller";
-import { requireAdmin } from "../middleware/requireAdmin";
+} from "../modules/investors/investor.controller";
+import { requireAdmin } from "../../middleware/requireAdmin";
 import {
   createNotificationHandler,
   deleteNotificationHandler,
   getNotificationsHandler,
   markAllReadHandler,
   markNotificationReadHandler,
-} from "../controllers/notification.controller";
+} from "../modules/notifications/notification.controller";
 
 export const apiRouter = Router();
 

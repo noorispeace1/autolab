@@ -1,13 +1,13 @@
 import type { Request, Response } from "express";
-import type { AdminRequest } from "../middleware/requireAdmin";
+import type { AdminRequest } from "../../../middleware/requireAdmin";
 import {
   createInvestorApplication,
   deleteInvestorApplication,
   getInvestorApplicationById,
   listInvestorApplications,
   updateInvestorApplicationStatus,
-} from "../services/investorStore";
-import { addNotification } from "../services/notificationStore";
+} from "./investor.service";
+import { addNotification } from "../notifications/notification.service";
 
 export async function applyInvestorHandler(req: Request, res: Response) {
   const body = req.body || {};

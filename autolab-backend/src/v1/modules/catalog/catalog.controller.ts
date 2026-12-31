@@ -17,7 +17,7 @@ import {
   resolveZoneByAddress,
   toggleCoupon,
   updateReviewStatus,
-} from "../services/catalogStore";
+} from "./catalog.service";
 
 export async function getCategoriesHandler(req: Request, res: Response) {
   const levelParam = req.query.level;

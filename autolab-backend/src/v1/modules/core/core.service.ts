@@ -6,7 +6,7 @@ import {
   type Prisma,
 } from "@prisma/client";
 import { randomUUID } from "node:crypto";
-import { isDatabaseConnected, prisma } from "../config/database";
+import { isDatabaseConnected, prisma } from "../../../config/database";
 
 function toNum(value: Prisma.Decimal | number | null | undefined): number {
   if (value === null || value === undefined) return 0;
@@ -34,7 +34,7 @@ import {
   type SeedProduct,
   type SeedPurchase,
   type SeedQuotation,
-} from "../seed/seedData";
+} from "../../../seed/seedData";
 
 const ROLE_TO_PRISMA: Record<SeedEmployee["role"], EmployeeRole> = {
   "Super Admin": EmployeeRole.SUPER_ADMIN,

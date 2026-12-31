@@ -1,11 +1,11 @@
 import { ZoneType as PrismaZoneType, type Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
-import { isDatabaseConnected, prisma } from "../config/database";
+import { isDatabaseConnected, prisma } from "../../../config/database";
 import {
   BANGLADESH_DIVISION_ZONES,
   resolveZoneFromAddress,
   type ZoneType,
-} from "../constants/bangladeshDivisions";
+} from "../../../constants/bangladeshDivisions";
 
 function toDecimalNum(value: Prisma.Decimal | number | null | undefined): number {
   if (value === null || value === undefined) return 0;
